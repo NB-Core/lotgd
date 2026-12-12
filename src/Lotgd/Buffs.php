@@ -439,7 +439,15 @@ class Buffs
                 $result['dmgshield'][] = $buff;
             }
             if (isset($buff['regen']) && $tag == 'roundstart' && $badguy['istarget'] == true) {
-                $hptoregen = (int) $buff['regen'];
+                // A module's formula can come out non-finite: log(0) is -INF,
+                // and a buff of level * log(dragonkills) gave it to every
+                // player without a dragon kill. Casting that to int warned
+                // each round and healed 0 anyway, so it counts as 0.
+                $regen = is_numeric($buff['regen']) ? (float) $buff['regen'] : 0.0;
+                if (!is_finite($regen)) {
+                    $regen = 0.0;
+                }
+                $hptoregen = (int) $regen;
                 $hpdiff = $session['user']['maxhitpoints'] - $session['user']['hitpoints'];
                 if ($hpdiff < 0) {
                     $hpdiff = 0;
@@ -472,7 +480,7 @@ class Buffs
                 }
                 if (isset($buff['aura']) && $buff['aura'] == true) {
                     global $companions;
-                    $auraeffect = (int) round($buff['regen'] / 3);
+                    $auraeffect = (int) round($regen / 3);
                     if (is_array($companions) && count($companions) > 0 && $auraeffect != 0) {
                         foreach ($companions as $name => $companion) {
                             if (
