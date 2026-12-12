@@ -7,6 +7,7 @@ namespace Lotgd\Tests\Buffs;
 use Lotgd\Buffs;
 use Lotgd\Output;
 use Lotgd\Template;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -153,6 +154,55 @@ final class ActivateBuffsRegenTest extends TestCase
         $this->activate(['regen' => -25]);
 
         self::assertSame(-15, $this->hitpoints(), 'battle.php ends the fight on this, activateBuffs() does not clamp it');
+    }
+
+    /**
+     * A regen that is not a finite number heals nothing and warns nothing.
+     *
+     * A module's formula can come out non-finite: level * log(dragonkills)
+     * is -INF for a player without a dragon kill. Casting that to int warned
+     * on every round on PHP 8.5 ("not representable as an int"), and the
+     * aura's round() did the same. Asserted with an error handler, as above,
+     * because PHPUnit does not fail a run on a warning by itself. PHP 8.3 and
+     * 8.4 cast these silently, so there the test pins the hitpoints only.
+     */
+    #[DataProvider('nonFiniteRegens')]
+    public function testANonFiniteRegenCountsAsZeroWithoutAWarning(float $regen): void
+    {
+        global $companions;
+
+        $companions = [
+            'wolf' => ['name' => 'Wolf', 'hitpoints' => 50, 'maxhitpoints' => 100],
+        ];
+
+        $raised = [];
+        set_error_handler(static function (int $number, string $message) use (&$raised): bool {
+            $raised[] = $message;
+
+            return true;
+        });
+
+        try {
+            $this->activate(['regen' => $regen, 'aura' => true, 'auramsg' => '{companion} recovers {damage}.']);
+        } finally {
+            restore_error_handler();
+        }
+
+        self::assertSame([], $raised, implode(' | ', $raised));
+        self::assertSame(60, $this->hitpoints());
+        self::assertSame(50, $companions['wolf']['hitpoints']);
+    }
+
+    /**
+     * @return array<string, array{float}>
+     */
+    public static function nonFiniteRegens(): array
+    {
+        return [
+            'log(0)' => [-INF],
+            'infinite' => [INF],
+            'not a number' => [NAN],
+        ];
     }
 
     public function testTheRegenOnlyRunsAtRoundStart(): void
