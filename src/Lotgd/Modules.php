@@ -18,6 +18,7 @@ use Lotgd\Forms;
 use Lotgd\Sanitize;
 use Lotgd\Modules\Installer;
 use Lotgd\Util\ScriptName;
+use Lotgd\Modules\FailureGuard;
 use Lotgd\Modules\HookHandler;
 use Lotgd\Modules\ModuleManager;
 use Lotgd\Translator;
@@ -265,7 +266,9 @@ class Modules
         }
 
         $output->output("`n`\$Module '`^%s`\$' (%s) was not found in the modules directory.`0`n", $moduleName, $modulefilename);
-        $output->outputNotl(Backtrace::show(), true);
+        if (ErrorHandler::canShowDetailedErrorToCurrentUser()) {
+            $output->outputNotl(Backtrace::show(), true);
+        }
         self::$injectedModules[$force][$moduleName] = false;
         return false;
     }
@@ -752,61 +755,69 @@ class Modules
                 continue;
             }
 
-            if (self::inject($row['modulename'], $allowInactive)) {
-                $oldnavsection = $nav->getNavSection();
-                Translator::getInstance()->setSchema('module-' . $row['modulename']);
+            $before = FailureGuard::capture();
+            $navsection = $nav->getNavSection();
+            try {
+                if (self::inject($row['modulename'], $allowInactive)) {
+                    $oldnavsection = $nav->getNavSection();
+                    Translator::getInstance()->setSchema('module-' . $row['modulename']);
 
-                if (!array_key_exists('whenactive', $row)) {
-                    $row['whenactive'] = '';
-                }
-                $cond = trim($row['whenactive']);
-                if ($cond == '' || self::condition($cond) === true) {
-                    $starttime = microtime(true);
-                    $res = $args;
-                    if (function_exists($row['hook_callback'])) {
-                        if (isset($session['user']['superuser']) && ($session['user']['superuser'] & SU_DEBUG_OUTPUT)) {
-                            $output->rawOutput('<!-- Hook: ' . $hookName . ' on module ' . $row['hook_callback'] . ' called... -->');
-                        }
-                        $res = $row['hook_callback']($hookName, $args);
-                    } else {
-                        trigger_error('Unknown function ' . $row['hook_callback'] . ' for hookname ' . $hookName . ' in module ' . $row['modulename'] . '.', E_USER_WARNING);
+                    if (!array_key_exists('whenactive', $row)) {
+                        $row['whenactive'] = '';
                     }
-                    $endtime = microtime(true);
-                    if (($endtime - $starttime >= 1.00 && isset($session['user']['superuser']) && ($session['user']['superuser'] & SU_DEBUG_OUTPUT))) {
-                        $output->debug('Slow Hook (' . round($endtime - $starttime, 2) . 's): ' . $hookName . ' - ' . $row['modulename'] . '`n');
-                    }
-                    if ($settings->getSetting('debug', 0)) {
-                        $sql = 'INSERT INTO ' . Database::prefix('debug')
-                            . ' (id, type, category, subcategory, value, date)'
-                            . ' VALUES (0, :type, :category, :subcategory, :value, :date)';
-                        Database::getDoctrineConnection()->executeStatement(
-                            $sql,
-                            [
-                                'type' => 'hooktime',
-                                'category' => $hookName,
-                                'subcategory' => (string) $row['modulename'],
-                                'value' => (string) ($endtime - $starttime),
-                                'date' => date('Y-m-d H:i:s'),
-                            ],
-                            [
-                                'type' => ParameterType::STRING,
-                                'category' => ParameterType::STRING,
-                                'subcategory' => ParameterType::STRING,
-                                'value' => ParameterType::STRING,
-                                'date' => ParameterType::STRING,
-                            ]
-                        );
-                    }
-
-                    if (!is_array($res)) {
-                        trigger_error($row['hook_callback'] . ' did not return an array in the module ' . $row['modulename'] . ' for hook ' . $hookName . '.', E_USER_WARNING);
+                    $cond = trim($row['whenactive']);
+                    if ($cond == '' || self::condition($cond) === true) {
+                        $starttime = microtime(true);
                         $res = $args;
-                    }
+                        if (function_exists($row['hook_callback'])) {
+                            if (isset($session['user']['superuser']) && ($session['user']['superuser'] & SU_DEBUG_OUTPUT)) {
+                                $output->rawOutput('<!-- Hook: ' . $hookName . ' on module ' . $row['hook_callback'] . ' called... -->');
+                            }
+                            $res = $row['hook_callback']($hookName, $args);
+                        } else {
+                            trigger_error('Unknown function ' . $row['hook_callback'] . ' for hookname ' . $hookName . ' in module ' . $row['modulename'] . '.', E_USER_WARNING);
+                        }
+                        $endtime = microtime(true);
+                        if (($endtime - $starttime >= 1.00 && isset($session['user']['superuser']) && ($session['user']['superuser'] & SU_DEBUG_OUTPUT))) {
+                            $output->debug('Slow Hook (' . round($endtime - $starttime, 2) . 's): ' . $hookName . ' - ' . $row['modulename'] . '`n');
+                        }
+                        if ($settings->getSetting('debug', 0)) {
+                            $sql = 'INSERT INTO ' . Database::prefix('debug')
+                                . ' (id, type, category, subcategory, value, date)'
+                                . ' VALUES (0, :type, :category, :subcategory, :value, :date)';
+                            Database::getDoctrineConnection()->executeStatement(
+                                $sql,
+                                [
+                                    'type' => 'hooktime',
+                                    'category' => $hookName,
+                                    'subcategory' => (string) $row['modulename'],
+                                    'value' => (string) ($endtime - $starttime),
+                                    'date' => date('Y-m-d H:i:s'),
+                                ],
+                                [
+                                    'type' => ParameterType::STRING,
+                                    'category' => ParameterType::STRING,
+                                    'subcategory' => ParameterType::STRING,
+                                    'value' => ParameterType::STRING,
+                                    'date' => ParameterType::STRING,
+                                ]
+                            );
+                        }
 
-                    $args = $res;
-                    $nav->setNavSection($oldnavsection);
-                    Translator::getInstance()->setSchema();
+                        if (!is_array($res)) {
+                            trigger_error($row['hook_callback'] . ' did not return an array in the module ' . $row['modulename'] . ' for hook ' . $hookName . '.', E_USER_WARNING);
+                            $res = $args;
+                        }
+
+                        $args = $res;
+                        $nav->setNavSection($oldnavsection);
+                        Translator::getInstance()->setSchema();
+                    }
                 }
+            } catch (\Throwable $error) {
+                // The module is left out, $args stay as they were before it.
+                FailureGuard::recover($error, $before, $row['modulename'], 'hook ' . $hookName, $hookName);
+                $nav->setNavSection($navsection);
             }
         }
 
@@ -1769,10 +1780,18 @@ class Modules
             . " WHERE $active event_type='$type' ORDER BY RAND(" . Random::eRand() . ')';
         $result = Database::queryCached($sql, 'event-' . $type . '-' . ((int) $allowinactive));
         while ($row = Database::fetchAssoc($result)) {
-            ob_start();
-            $chance = eval($row['event_chance'] . ';');
-            $err    = ob_get_contents();
-            ob_end_clean();
+            $before = FailureGuard::capture();
+            try {
+                ob_start();
+                $chance = eval($row['event_chance'] . ';');
+                $err    = ob_get_contents();
+                ob_end_clean();
+            } catch (\Throwable $error) {
+                // The event cannot happen; the others can.
+                FailureGuard::recover($error, $before, $row['modulename'], 'chance of its ' . $type . ' event');
+                $chance = 0;
+                $err    = '';
+            }
             if ($err > '') {
                 Output::getInstance()->debug(['error' => $err, 'Eval code' => $row['event_chance']]);
             }
@@ -1848,6 +1867,8 @@ class Modules
      */
     public static function doEvent(string $type, string $module, bool $allowinactive = false, ?string $baseLink = null): void
     {
+        global $session;
+
         if ($baseLink === null) {
             $baseLink = ScriptName::current() . '.php?';
         }
@@ -1856,14 +1877,22 @@ class Modules
         $nav = Navigation::getInstance();
 
         $_POST['i_am_a_hack'] = 'true';
-        if (self::inject($module, $allowinactive)) {
-            $oldnavsection = $nav->getNavSection();
-            Translator::getInstance()->setSchema("module-$module");
-            $fname = $module . '_runevent';
-            $fname($type, $baseLink);
-            Translator::getInstance()->setSchema();
-            HookHandler::hook("runevent_$module", ['type' => $type, 'baselink' => $baseLink, 'get' => Http::allGet(), 'post' => Http::allPost()]);
-            $nav->setNavSection($oldnavsection);
+        $before = FailureGuard::capture(true);
+        try {
+            if (self::inject($module, $allowinactive)) {
+                $oldnavsection = $nav->getNavSection();
+                Translator::getInstance()->setSchema("module-$module");
+                $fname = $module . '_runevent';
+                $fname($type, $baseLink);
+                Translator::getInstance()->setSchema();
+                HookHandler::hook("runevent_$module", ['type' => $type, 'baselink' => $baseLink, 'get' => Http::allGet(), 'post' => Http::allPost()]);
+                $nav->setNavSection($oldnavsection);
+            }
+        } catch (\Throwable $error) {
+            FailureGuard::recover($error, $before, $module, $type . ' event');
+            // Do not send the player back into the event that just broke.
+            $session['user']['specialinc'] = '';
+            $session['user']['specialmisc'] = '';
         }
 
         ModuleManager::setMostRecentModule($mod);

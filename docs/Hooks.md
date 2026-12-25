@@ -16,6 +16,7 @@ fragments and swaps them into the footer template, so always append to the array
 ## Table of Contents
 
 - [Registration and Lifecycle](#registration-and-lifecycle)
+- [When a Module Throws](#when-a-module-throws)
 - [Core Pages](#core-pages)
 - [Combat and Progression](#combat-and-progression)
 - [Town Services and Shops](#town-services-and-shops)
@@ -66,6 +67,33 @@ module. They do not just hide output or disable a callback for one request, and
 calling them under the wrong module context can affect another module's
 registrations. To hide a link or text on a particular page, keep the hook and
 guard only the relevant output inside its callback.
+
+## When a Module Throws
+
+An exception or error a module throws in a hook, in an event or in the chance of
+an event does not end the page. The module is left out, the page goes on
+(`Lotgd\Modules\FailureGuard`):
+
+- The hook's arguments stay as they were before the module. Its output, open
+  buffers and translation schema are taken back, and so are its changes to
+  `$session['user']`, the buffs and the companions. An event also loses its
+  links, and the player leaves it (`specialinc` is cleared). What the module
+  already wrote to the database stays.
+- Players see one line naming the module. A megauser, or everyone with
+  `show_error_details` on, also sees the message, the file and the call stack.
+  The PHP error log gets a line, and `notify_on_error` sends its mail.
+
+The error still ends the page:
+
+- in the hooks listed in `FailureGuard::CRITICAL_HOOKS`, whose answer is a
+  permission, a check or a step that must not be skipped (`everyhit`,
+  `player-login`, `insertcomment`, `dk-preserve`, …). Add a new hook there when
+  going on without its answer would be unsafe;
+- inside an open database transaction, so that its owner rolls it back;
+- on a module's own page (`runmodule.php`).
+
+PHP cannot catch every failure: a function declared twice, exhausted memory or
+the time limit still end the page.
 
 ## Core Pages
 
