@@ -92,8 +92,9 @@ final class FailureGuard
             throw $error;
         }
 
-        while (ob_get_level() > $state['buffers']) {
-            ob_end_clean();
+        // ob_end_clean() fails on a buffer opened as not removable: leave that one.
+        while (ob_get_level() > $state['buffers'] && ob_end_clean()) {
+            continue;
         }
         foreach ($state['session'] as $key => $value) {
             $session[$key] = $value;
