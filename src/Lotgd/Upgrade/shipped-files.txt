@@ -350,6 +350,7 @@ src/Lotgd/Mail/ReadActions.php
 src/Lotgd/Moderate.php
 src/Lotgd/ModuleManager.php
 src/Lotgd/Modules.php
+src/Lotgd/Modules/FailureGuard.php
 src/Lotgd/Modules/HookHandler.php
 src/Lotgd/Modules/Installer.php
 src/Lotgd/Modules/ModuleManager.php
