@@ -971,6 +971,85 @@ class Nav
     }
 
     /**
+     * Remember the navigation as it is now, for restore().
+     *
+     * The sections are copied, not referenced: add() changes them in place.
+     *
+     * @return array<string,mixed>
+     */
+    public static function capture(): array
+    {
+        global $session;
+
+        [$sections, $current] = self::copySections(self::$sections, self::$currentSubSection);
+
+        return [
+            'instance' => clone self::getInstance(),
+            'allowednavs' => $session['allowednavs'] ?? null,
+            'sections' => $sections,
+            'current' => $current,
+            'navschema' => self::$navschema,
+            'blockNew' => self::$block_new_navs,
+            'blockednavs' => self::$blockednavs,
+            'accesskeys' => self::$accesskeys,
+            'quickkeys' => self::$quickkeys,
+        ];
+    }
+
+    /**
+     * Take back every navigation change made since capture().
+     *
+     * @param array<string,mixed> $state
+     */
+    public static function restore(array $state): void
+    {
+        global $session;
+
+        $instance = self::getInstance();
+        $instance->nav = $state['instance']->nav;
+        $instance->navsection = $state['instance']->navsection;
+        $instance->header = $state['instance']->header;
+        $instance->notranslate = $state['instance']->notranslate;
+        if ($state['allowednavs'] === null) {
+            unset($session['allowednavs']);
+        } else {
+            $session['allowednavs'] = $state['allowednavs'];
+        }
+        self::$sections = $state['sections'];
+        self::$currentSubSection = $state['current'];
+        self::$navschema = $state['navschema'];
+        self::$block_new_navs = $state['blockNew'];
+        self::$blockednavs = $state['blockednavs'];
+        self::$accesskeys = $state['accesskeys'];
+        self::$quickkeys = $state['quickkeys'];
+    }
+
+    /**
+     * @param array<string, NavigationSection> $sections
+     *
+     * @return array{array<string, NavigationSection>, ?NavigationSubSection}
+     */
+    private static function copySections(array $sections, ?NavigationSubSection $current): array
+    {
+        $copies = [];
+        $currentCopy = $current;
+        foreach ($sections as $key => $section) {
+            $copy = clone $section;
+            $subs = [];
+            foreach ($section->getSubSections() as $subKey => $sub) {
+                $subs[$subKey] = clone $sub;
+                if ($sub === $current) {
+                    $currentCopy = $subs[$subKey];
+                }
+            }
+            $copy->setSubSections($subs);
+            $copies[$key] = $copy;
+        }
+
+        return [$copies, $currentCopy];
+    }
+
+    /**
      * Reset every piece of navigation state (primarily for tests).
      *
      * clearNav() is the request-time helper: it empties the allowed list and

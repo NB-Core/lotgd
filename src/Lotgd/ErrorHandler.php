@@ -18,6 +18,9 @@ use Lotgd\Output;
 
 class ErrorHandler
 {
+    /** @var array<string, array<string, true>> Module => failures reported in this request */
+    private static array $reportedFailures = [];
+
     /**
      * Determine whether the current request context can view detailed errors.
      *
@@ -329,15 +332,76 @@ class ErrorHandler
     {
         $trace = Backtrace::show($exception->getTrace());
         self::renderError($exception->getMessage(), $exception->getFile(), $exception->getLine(), $trace);
+        self::notifyException($exception, $exception->getMessage(), $trace);
+    }
 
+    /**
+     * Send the notification mail for an exception, when the operator wants one.
+     */
+    private static function notifyException(\Throwable $exception, string $message, string $trace): void
+    {
         $settings = Settings::hasInstance() ? Settings::getInstance() : null;
-        $notify = $settings instanceof Settings
-            ? (bool) $settings->getSetting('notify_on_error', 0)
-            : false;
-
-        if ($notify) {
-            self::errorNotify(E_ERROR, $exception->getMessage(), $exception->getFile(), $exception->getLine(), $trace);
+        if ($settings instanceof Settings && (bool) $settings->getSetting('notify_on_error', 0)) {
+            self::errorNotify(E_ERROR, $message, $exception->getFile(), $exception->getLine(), $trace);
         }
+    }
+
+    /**
+     * Report a module that threw in a hook or an event while the page goes on.
+     *
+     * Everyone gets one short line per module that names it. Whoever may see
+     * error details (canShowDetailedErrorToCurrentUser()) also gets what the
+     * "Application Error" page would have shown, inside the page. The failure
+     * goes to the PHP error log and, with notify_on_error, out by mail.
+     *
+     * @param string $where What the module was doing ("hook village")
+     */
+    public static function reportModuleFailure(string $module, string $where, \Throwable $exception): void
+    {
+        // A broken module may throw in every hook of a page: once is enough.
+        $fingerprint = implode('|', [$module, get_class($exception), $exception->getFile(), $exception->getLine()]);
+        if (isset(self::$reportedFailures[$module][$fingerprint])) {
+            return;
+        }
+        $firstOfModule = !isset(self::$reportedFailures[$module]);
+        self::$reportedFailures[$module][$fingerprint] = true;
+
+        $message = sprintf('Module %s failed (%s): %s', $module, $where, $exception->getMessage());
+        error_log(sprintf('%s: %s in %s:%d', get_class($exception), $message, $exception->getFile(), $exception->getLine()));
+
+        // Reporting must never be what breaks the page after all.
+        try {
+            $output = Output::getInstance();
+            if ($firstOfModule) {
+                Translator::getInstance()->setSchema('errorhandler');
+                $output->output("`n`\$`bAn error occurred in the module '%s'.`b`0`n", $module);
+                Translator::getInstance()->setSchema();
+            }
+
+            $trace = Backtrace::show($exception->getTrace());
+            if (self::canShowDetailedErrorToCurrentUser()) {
+                $output->rawOutput(sprintf(
+                    "<div class='debug'><b>Application Error</b> (%s)<br>%s: %s<br>in <b>%s</b> at <b>%d</b>%s</div>",
+                    htmlentities($where, ENT_QUOTES),
+                    htmlentities(get_class($exception), ENT_QUOTES),
+                    htmlentities($exception->getMessage(), ENT_QUOTES),
+                    htmlentities($exception->getFile(), ENT_QUOTES),
+                    $exception->getLine(),
+                    $trace
+                ));
+            }
+            self::notifyException($exception, $message, $trace);
+        } catch (\Throwable $reportError) {
+            error_log('Reporting the failure of module ' . $module . ' failed: ' . $reportError->getMessage());
+        }
+    }
+
+    /**
+     * Forget which failures were reported (for tests).
+     */
+    public static function resetReportedFailures(): void
+    {
+        self::$reportedFailures = [];
     }
 
     /**

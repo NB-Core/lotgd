@@ -170,6 +170,27 @@ class Translator
     }
 
     /**
+     * The current namespace and the ones below it, for restoreNamespace().
+     *
+     * @return array{string, array}
+     */
+    public static function captureNamespace(): array
+    {
+        return [self::$translation_namespace, self::$translation_namespace_stack];
+    }
+
+    /**
+     * Drop the namespaces that code which threw pushed and never took back.
+     *
+     * @param array{string, array} $state From captureNamespace()
+     */
+    public static function restoreNamespace(array $state): void
+    {
+        [self::$translation_namespace, self::$translation_namespace_stack] = $state;
+        self::$schema = self::$translation_namespace;
+    }
+
+    /**
      * Translate a string or array within an optional namespace.
      *
      * @param mixed       $indata    Text or array to translate
