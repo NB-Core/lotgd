@@ -31,6 +31,10 @@ This module adds a second step (TOTP) to the existing password login flow withou
 5. Successful verification does **not** jump directly to village; it offers a continue link to `runmodule.php?module=twofactorauth&op=resume`.
 6. `op=resume` restores `restorepage` and `allowednavs` from the stored snapshot, validates that the target URI is allowlisted for this transition, then redirects to the original destination. If no valid target exists, it falls back to village.
 
+### Other requests while the challenge is open
+
+While the challenge waits, every other page request (the Message of the Day, mail, a second tab) is redirected to it, and that redirect replaces the stored links. The steps `challenge`, `verify`, `resume`, `begin_passkey_auth` and `verify_passkey` therefore skip the allowed-nav check (`override_forced_nav`) from the password until `op=resume` has taken the player back, and only then. `everyhit` decides it per request (`twofactorauth_note_challenge_request()`). Without an open challenge they are checked like any page. A challenge that was already passed leads to `op=resume`; one with nothing pending shows the way back to the village.
+
 ### Why session staging exists before `everyhit`
 
 `player-login` runs before the module has established persisted pending state for the challenge interstitial. Staging restore context in session first avoids writing partial/early snapshot prefs during login and lets `everyhit` perform a single cohesive persistence step once the pending challenge is confirmed. This preserves the pre-challenge navigation context safely until the user passes 2FA.
