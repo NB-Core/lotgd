@@ -14,6 +14,7 @@ namespace {
         function set_module_pref(string $name, mixed $value, ?string $module = null, ?int $user = null): void
         {
             $GLOBALS['twofactorauth_test_prefs'][$name] = $value;
+            $GLOBALS['twofactorauth_test_pref_users'][$name] = $user;
         }
     }
 
@@ -33,6 +34,7 @@ namespace Lotgd\Tests\Security {
     use Lotgd\Nav;
     use Lotgd\Output;
     use Lotgd\Tests\Support\LegacyTwoFactorSecret;
+    use PHPUnit\Framework\Attributes\DataProvider;
     use PHPUnit\Framework\Attributes\PreserveGlobalState;
     use PHPUnit\Framework\Attributes\RunInSeparateProcess;
     use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -599,6 +601,79 @@ namespace Lotgd\Tests\Security {
             self::assertSame(['forest.php?op=fight' => true], $session['allowednavs']);
             self::assertSame('', $GLOBALS['twofactorauth_test_prefs']['resume_restorepage']);
             self::assertSame('', $GLOBALS['twofactorauth_test_prefs']['resume_allowednavs_json']);
+        }
+
+        /**
+         * The challenge's own steps skip the allowed-nav check while a login is
+         * between password and resume: any other request the browser makes in
+         * that time replaces the stored links.
+         */
+        #[DataProvider('challengeRequests')]
+        public function testOnlyAnOpenChallengeSkipsForcedNavigation(
+            string $module,
+            string $op,
+            int $pending,
+            string $snapshot,
+            bool $expected
+        ): void {
+            $GLOBALS['twofactorauth_test_prefs']['pending_challenge'] = $pending;
+            $GLOBALS['twofactorauth_test_prefs']['resume_allowednavs_json'] = $snapshot;
+            $_GET = ['module' => $module, 'op' => $op];
+
+            twofactorauth_note_challenge_request();
+
+            self::assertSame($expected, twofactorauth_getmoduleinfo()['override_forced_nav']);
+        }
+
+        /**
+         * @return array<string, array{string, string, int, string, bool}>
+         */
+        public static function challengeRequests(): array
+        {
+            $snapshot = '{"forest.php?op=fight":true}';
+
+            return [
+                'token while pending' => ['twofactorauth', 'verify', 1, $snapshot, true],
+                'resume after a passkey' => ['twofactorauth', 'resume', 0, $snapshot, true],
+                'challenge reloaded after success' => ['twofactorauth', 'challenge', 0, $snapshot, true],
+                'resume a second time' => ['twofactorauth', 'resume', 0, '', false],
+                'challenge without a login' => ['twofactorauth', 'challenge', 0, '', false],
+                'setup while pending' => ['twofactorauth', 'setup', 1, $snapshot, false],
+                'recovery mail while pending' => ['twofactorauth', 'disable_email', 1, $snapshot, false],
+                'another module while pending' => ['cities', 'verify', 1, $snapshot, false],
+            ];
+        }
+
+        /**
+         * Before the login is complete, a preference set without an account id
+         * stays in memory: what an earlier login left would come back.
+         */
+        public function testALoginWithoutTwoFactorClearsTheStoredStateInTheDatabase(): void
+        {
+            $GLOBALS['twofactorauth_test_prefs']['enabled'] = 0;
+            // No passkey either: the stub answers unknown queries with a row.
+            \Lotgd\MySQL\Database::getDoctrineConnection()->queryResultsByPattern['/credential_id_hash/'] = [];
+            $GLOBALS['twofactorauth_test_prefs']['pending_challenge'] = 1;
+            $GLOBALS['twofactorauth_test_prefs']['resume_allowednavs_json'] = '{"forest.php?op=fight":true}';
+
+            twofactorauth_dohook('player-login', []);
+
+            foreach (['passkeys_enabled', 'pending_challenge', 'resume_restorepage', 'resume_allowednavs_json'] as $pref) {
+                self::assertSame(7, $GLOBALS['twofactorauth_test_pref_users'][$pref] ?? null, $pref);
+            }
+            self::assertFalse(twofactorauth_has_resume_snapshot());
+            self::assertSame(0, $GLOBALS['twofactorauth_test_prefs']['pending_challenge']);
+        }
+
+        public function testLogoutForgetsThePageToReturnTo(): void
+        {
+            $GLOBALS['twofactorauth_test_prefs']['resume_restorepage'] = 'forest.php?op=fight';
+            $GLOBALS['twofactorauth_test_prefs']['resume_allowednavs_json'] = '{"forest.php?op=fight":true}';
+
+            twofactorauth_dohook('player-logout', []);
+
+            self::assertFalse(twofactorauth_has_resume_snapshot());
+            self::assertSame('', $GLOBALS['twofactorauth_test_prefs']['resume_restorepage']);
         }
 
         /**

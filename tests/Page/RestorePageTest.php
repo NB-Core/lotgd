@@ -106,4 +106,20 @@ final class RestorePageTest extends TestCase
             );
         }
     }
+
+    /**
+     * Sleeping at the inn logs out without login.php?op=logout, which stores
+     * the link to the page the login returns to. The room has to do it itself,
+     * before it saves; read from the source, as the page has no seam to call.
+     */
+    public function testTheInnRoomStoresTheLinkItReturnsTo(): void
+    {
+        $source = file_get_contents(dirname(__DIR__, 2) . '/pages/inn/inn_room.php');
+        self::assertIsString($source);
+
+        $stored = strpos($source, "\$session['allowednavs'] = [\$session['user']['restorepage'] => true];");
+        self::assertIsInt($stored, 'the room must store the link to restorepage');
+        self::assertGreaterThan(strpos($source, "\$session['user']['restorepage'] = "), $stored);
+        self::assertLessThan(strpos($source, 'Accounts::saveUser();'), $stored);
+    }
 }

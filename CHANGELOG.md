@@ -16,6 +16,8 @@ Everything below covers the path from 1.3.2 through the 2.0 release candidates a
 
 ### Fixed
 
+- Two-factor login could end in a loop: when the browser requested another page while the challenge was open (the Message of the Day, mail, a second tab), a passkey led to "your navigation is broken", from there back to the challenge, and that page offered only the logout. A token was refused once. The challenge's own steps now work whatever else the browser requested, and a challenge already passed takes the player on.
+- After sleeping in a room at the inn, the next login showed "Your Navs Are Corrupted" instead of the inn.
 - The forest and the village could not be opened by developers, and failed now and then for players, when a module with an event had been deleted without being uninstalled: the chance of its event loads a file that is gone.
 - The message about a missing module file showed every visitor a call stack. Only those who may see error details get it now.
 

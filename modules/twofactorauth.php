@@ -8,6 +8,7 @@ use Lotgd\Http;
 use Lotgd\Security\PasskeyCredentialRepository;
 use Lotgd\Security\PasskeyService;
 use Lotgd\Nav;
+use Lotgd\Nav\VillageNav;
 use Lotgd\Output;
 use Lotgd\Page\Footer;
 use Lotgd\Page\Header;
@@ -24,15 +25,17 @@ use Lotgd\Translator;
  */
 function twofactorauth_getmoduleinfo(): array
 {
-    $overrideForcedNav = twofactorauth_should_override_forced_nav_for_setup_async();
+    $overrideForcedNav = twofactorauth_should_override_forced_nav_for_setup_async()
+        || twofactorauth_challenge_request_open();
 
     return [
         'name' => 'Two Factor Auth',
-        'version' => '1.0.0',
+        'version' => '1.0.1',
         'author' => 'Oliver Brendei',
         'category' => 'Security',
         'download' => 'core_module',
-        // Only bypass forced-nav for authenticated setup async routes that must emit raw JSON.
+        // Only bypass forced-nav for authenticated setup async routes that must emit raw JSON,
+        // and for the challenge's own steps while a login is between password and resume.
         // Leaving this broad would let normal module page flow skip nav enforcement.
         'override_forced_nav' => $overrideForcedNav,
         'settings' => [
@@ -100,6 +103,54 @@ function twofactorauth_should_override_forced_nav_for_setup_async(): bool
     return $requestMethod === 'POST';
 }
 
+/**
+ * Whether this request is a step of a login challenge that is still open.
+ *
+ * "Open" lasts from the password until op=resume: the second factor is pending,
+ * or it was given and the page to return to is still stored. During that time
+ * the challenge's own steps do not depend on the stored links. Any other request
+ * the browser makes meanwhile (the Message of the Day, mail, a second tab) is
+ * redirected to the challenge, and that redirect replaces the stored links; the
+ * step the player took next then ended on badnav.php, after a passkey for good.
+ *
+ * everyhit decides it, once per request, before runmodule.php asks for the
+ * module info; reading preferences from there could ask for the info again.
+ *
+ * @param bool|null $open Set by everyhit; null only reads
+ */
+function twofactorauth_challenge_request_open(?bool $open = null): bool
+{
+    static $isOpen = false;
+
+    if ($open !== null) {
+        $isOpen = $open;
+    }
+
+    return $isOpen;
+}
+
+/**
+ * Decide twofactorauth_challenge_request_open() for the current request.
+ */
+function twofactorauth_note_challenge_request(): void
+{
+    $steps = ['challenge', 'verify', 'resume', 'begin_passkey_auth', 'verify_passkey'];
+
+    twofactorauth_challenge_request_open(
+        (string) Http::get('module') === 'twofactorauth'
+        && in_array((string) Http::get('op'), $steps, true)
+        && ((int) get_module_pref('pending_challenge') === 1 || twofactorauth_has_resume_snapshot())
+    );
+}
+
+/**
+ * Whether a page to return to is stored: a login that has not resumed yet.
+ */
+function twofactorauth_has_resume_snapshot(): bool
+{
+    return (string) get_module_pref('resume_allowednavs_json') !== '';
+}
+
 function twofactorauth_install(): bool
 {
     // Run late so our restorepage/challenge redirect wins over other modules mutating login destination.
@@ -130,9 +181,12 @@ function twofactorauth_dohook(string $hookname, array $args): array
             $acctId = (int) ($session['user']['acctid'] ?? 0);
             // Recompute passkey presence on login to avoid stale pref dead-ends.
             $passkeysEnabled = $acctId > 0 && count(twofactorauth_passkey_repository()->listForAccount($acctId)) > 0;
-            set_module_pref('passkeys_enabled', $passkeysEnabled ? 1 : 0);
+            // With the account id: before the login is complete a preference set without
+            // one stays in memory and never reaches the database.
+            set_module_pref('passkeys_enabled', $passkeysEnabled ? 1 : 0, 'twofactorauth', $acctId);
             if (!$totpEnabled && !$passkeysEnabled) {
-                twofactorauth_clear_pending_state();
+                twofactorauth_clear_pending_state($acctId);
+                twofactorauth_clear_resume_snapshot($acctId);
                 break;
             }
 
@@ -143,6 +197,7 @@ function twofactorauth_dohook(string $hookname, array $args): array
 
         case 'player-logout':
             twofactorauth_clear_pending_state();
+            twofactorauth_clear_resume_snapshot();
             break;
 
         case 'footer-prefs':
@@ -165,6 +220,8 @@ function twofactorauth_dohook(string $hookname, array $args): array
                 twofactorauth_clear_session_staging_keys();
                 unset($session['twofactorauth_pending']);
             }
+
+            twofactorauth_note_challenge_request();
 
             if ((int) get_module_pref('pending_challenge') !== 1) {
                 break;
@@ -502,7 +559,18 @@ function twofactorauth_render_challenge(Output $output): void
     global $session;
 
     if ((int) get_module_pref('pending_challenge') !== 1) {
+        if (twofactorauth_has_resume_snapshot()) {
+            // Passed already, but the player has not been taken back yet.
+            Redirect::redirect('runmodule.php?module=twofactorauth&op=resume', '2FA challenge already passed');
+        }
+
+        // Never a page with only a logout on it.
         $output->output('No two-factor challenge is currently pending.`n');
+        if ($session['user']['alive'] ?? true) {
+            VillageNav::render();
+        } else {
+            Nav::add('Return to Shades', 'shades.php');
+        }
 
         return;
     }
@@ -551,7 +619,11 @@ function twofactorauth_handle_challenge_verification(Output $output): void
     $acctId = (int) ($session['user']['acctid'] ?? 0);
     twofactorauth_trace($acctId, '2fa_verify', sprintf('2FA verify handler entry account %d.', $acctId));
     if ((int) get_module_pref('pending_challenge') !== 1) {
-        Redirect::redirect('village.php', '2FA verify without pending state');
+        // The form sent twice, or the page reloaded after the token was accepted.
+        Redirect::redirect(
+            twofactorauth_has_resume_snapshot() ? 'runmodule.php?module=twofactorauth&op=resume' : 'village.php',
+            '2FA verify without pending state'
+        );
     }
 
     $rawToken = Http::post('token');
@@ -802,14 +874,16 @@ function twofactorauth_handle_disable_confirmation(Output $output): void
 
 /**
  * Clear current challenge flags after success, disable, or logout.
+ *
+ * @param int|null $acctId Needed during player-login, see there; null is the current player
  */
-function twofactorauth_clear_pending_state(): void
+function twofactorauth_clear_pending_state(?int $acctId = null): void
 {
-    set_module_pref('pending_challenge', 0);
-    set_module_pref('pending_since', 0);
-    set_module_pref('failed_attempts', 0);
-    set_module_pref('locked_until', 0);
-    set_module_pref('disable_token_uri', '');
+    set_module_pref('pending_challenge', 0, 'twofactorauth', $acctId);
+    set_module_pref('pending_since', 0, 'twofactorauth', $acctId);
+    set_module_pref('failed_attempts', 0, 'twofactorauth', $acctId);
+    set_module_pref('locked_until', 0, 'twofactorauth', $acctId);
+    set_module_pref('disable_token_uri', '', 'twofactorauth', $acctId);
 }
 
 /**
@@ -879,11 +953,13 @@ function twofactorauth_clear_session_staging_keys(): void
 
 /**
  * Clear stored resume snapshots after resume/abort/logout transitions.
+ *
+ * @param int|null $acctId Needed during player-login, see there; null is the current player
  */
-function twofactorauth_clear_resume_snapshot(): void
+function twofactorauth_clear_resume_snapshot(?int $acctId = null): void
 {
-    set_module_pref('resume_restorepage', '');
-    set_module_pref('resume_allowednavs_json', '');
+    set_module_pref('resume_restorepage', '', 'twofactorauth', $acctId);
+    set_module_pref('resume_allowednavs_json', '', 'twofactorauth', $acctId);
 }
 
 /**
