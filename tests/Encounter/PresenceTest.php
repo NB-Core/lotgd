@@ -39,6 +39,14 @@ final class PresenceTest extends TestCase
         Database::resetDoctrineConnection();
     }
 
+    public function testALogoutMarksTheAccountAndThePresenceGone(): void
+    {
+        \Lotgd\Accounts::logOut(7);
+
+        self::assertContains('UPDATE accounts SET loggedin=0 WHERE acctid = 7', $this->connection->queries);
+        self::assertSame(7, $this->statement('UPDATE presence')['params']['acctid']);
+    }
+
     public function testAFirstPageWritesThePlaceAndAnnouncesIt(): void
     {
         Presence::note($this->user(), 'village');
