@@ -14,6 +14,7 @@ namespace {
         function set_module_pref(string $name, mixed $value, ?string $module = null, ?int $user = null): void
         {
             $GLOBALS['twofactorauth_test_prefs'][$name] = $value;
+            $GLOBALS['twofactorauth_test_pref_users'][$name] = $user;
         }
     }
 
@@ -641,6 +642,27 @@ namespace Lotgd\Tests\Security {
                 'recovery mail while pending' => ['twofactorauth', 'disable_email', 1, $snapshot, false],
                 'another module while pending' => ['cities', 'verify', 1, $snapshot, false],
             ];
+        }
+
+        /**
+         * Before the login is complete, a preference set without an account id
+         * stays in memory: what an earlier login left would come back.
+         */
+        public function testALoginWithoutTwoFactorClearsTheStoredStateInTheDatabase(): void
+        {
+            $GLOBALS['twofactorauth_test_prefs']['enabled'] = 0;
+            // No passkey either: the stub answers unknown queries with a row.
+            \Lotgd\MySQL\Database::getDoctrineConnection()->queryResultsByPattern['/credential_id_hash/'] = [];
+            $GLOBALS['twofactorauth_test_prefs']['pending_challenge'] = 1;
+            $GLOBALS['twofactorauth_test_prefs']['resume_allowednavs_json'] = '{"forest.php?op=fight":true}';
+
+            twofactorauth_dohook('player-login', []);
+
+            foreach (['passkeys_enabled', 'pending_challenge', 'resume_restorepage', 'resume_allowednavs_json'] as $pref) {
+                self::assertSame(7, $GLOBALS['twofactorauth_test_pref_users'][$pref] ?? null, $pref);
+            }
+            self::assertFalse(twofactorauth_has_resume_snapshot());
+            self::assertSame(0, $GLOBALS['twofactorauth_test_prefs']['pending_challenge']);
         }
 
         public function testLogoutForgetsThePageToReturnTo(): void

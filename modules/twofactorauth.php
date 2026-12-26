@@ -181,10 +181,12 @@ function twofactorauth_dohook(string $hookname, array $args): array
             $acctId = (int) ($session['user']['acctid'] ?? 0);
             // Recompute passkey presence on login to avoid stale pref dead-ends.
             $passkeysEnabled = $acctId > 0 && count(twofactorauth_passkey_repository()->listForAccount($acctId)) > 0;
-            set_module_pref('passkeys_enabled', $passkeysEnabled ? 1 : 0);
+            // With the account id: before the login is complete a preference set without
+            // one stays in memory and never reaches the database.
+            set_module_pref('passkeys_enabled', $passkeysEnabled ? 1 : 0, 'twofactorauth', $acctId);
             if (!$totpEnabled && !$passkeysEnabled) {
-                twofactorauth_clear_pending_state();
-                twofactorauth_clear_resume_snapshot();
+                twofactorauth_clear_pending_state($acctId);
+                twofactorauth_clear_resume_snapshot($acctId);
                 break;
             }
 
@@ -872,14 +874,16 @@ function twofactorauth_handle_disable_confirmation(Output $output): void
 
 /**
  * Clear current challenge flags after success, disable, or logout.
+ *
+ * @param int|null $acctId Needed during player-login, see there; null is the current player
  */
-function twofactorauth_clear_pending_state(): void
+function twofactorauth_clear_pending_state(?int $acctId = null): void
 {
-    set_module_pref('pending_challenge', 0);
-    set_module_pref('pending_since', 0);
-    set_module_pref('failed_attempts', 0);
-    set_module_pref('locked_until', 0);
-    set_module_pref('disable_token_uri', '');
+    set_module_pref('pending_challenge', 0, 'twofactorauth', $acctId);
+    set_module_pref('pending_since', 0, 'twofactorauth', $acctId);
+    set_module_pref('failed_attempts', 0, 'twofactorauth', $acctId);
+    set_module_pref('locked_until', 0, 'twofactorauth', $acctId);
+    set_module_pref('disable_token_uri', '', 'twofactorauth', $acctId);
 }
 
 /**
@@ -949,11 +953,13 @@ function twofactorauth_clear_session_staging_keys(): void
 
 /**
  * Clear stored resume snapshots after resume/abort/logout transitions.
+ *
+ * @param int|null $acctId Needed during player-login, see there; null is the current player
  */
-function twofactorauth_clear_resume_snapshot(): void
+function twofactorauth_clear_resume_snapshot(?int $acctId = null): void
 {
-    set_module_pref('resume_restorepage', '');
-    set_module_pref('resume_allowednavs_json', '');
+    set_module_pref('resume_restorepage', '', 'twofactorauth', $acctId);
+    set_module_pref('resume_allowednavs_json', '', 'twofactorauth', $acctId);
 }
 
 /**
