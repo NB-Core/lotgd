@@ -338,12 +338,12 @@ class Output
     /**
      * Where the output stands now, for restore().
      *
-     * @return array{length: int, nestedtags: array, nestedtags_eval: array, blocked: bool}
+     * @return array{output: string, nestedtags: array, nestedtags_eval: array, blocked: bool}
      */
     public function capture(): array
     {
         return [
-            'length' => strlen((string) $this->output),
+            'output' => (string) $this->output,
             'nestedtags' => $this->nestedtags,
             'nestedtags_eval' => $this->nestedtags_eval,
             'blocked' => $this->block_new_output,
@@ -353,11 +353,11 @@ class Output
     /**
      * Take back everything added since capture().
      *
-     * @param array{length: int, nestedtags: array, nestedtags_eval: array, blocked: bool} $state
+     * @param array{output: string, nestedtags: array, nestedtags_eval: array, blocked: bool} $state
      */
     public function restore(array $state): void
     {
-        $this->output = substr((string) $this->output, 0, $state['length']);
+        $this->output = $state['output'];
         $this->nestedtags = $state['nestedtags'];
         $this->nestedtags_eval = $state['nestedtags_eval'];
         $this->block_new_output = $state['blocked'];

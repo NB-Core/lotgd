@@ -88,7 +88,8 @@ The error still ends the page:
 - in the hooks listed in `FailureGuard::CRITICAL_HOOKS`, whose answer is a
   permission, a check or a step that must not be skipped (`everyhit`,
   `player-login`, `insertcomment`, `dk-preserve`, …). Add a new hook there when
-  going on without its answer would be unsafe;
+  going on without its answer would be unsafe. When a module fires such a hook
+  itself, that module is left out instead, before it does what it asked for;
 - inside an open database transaction, so that its owner rolls it back;
 - on a module's own page (`runmodule.php`).
 

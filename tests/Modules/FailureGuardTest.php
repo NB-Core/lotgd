@@ -23,7 +23,7 @@ use PHPUnit\Framework\TestCase;
  */
 final class FailureGuardTest extends TestCase
 {
-    private const MODULES = ['fgbroken', 'fgfine'];
+    private const MODULES = ['fgbroken', 'fgfine', 'fgasks'];
 
     protected function setUp(): void
     {
@@ -53,6 +53,9 @@ final class FailureGuardTest extends TestCase
             $session['user']['gold'] = 0;
             $session['user']['specialinc'] = 'module:fgbroken';
             \Lotgd\Translator::getInstance()->setSchema('leaked');
+            if (\Lotgd\Modules\ModuleManager::getCurrentHook() === 'resets') {
+                \Lotgd\Output::getInstance()->resetOutput();
+            }
             \Lotgd\Output::getInstance()->rawOutput('<table>HALF DONE');
             \Lotgd\Nav::add('Leap', 'forest.php?op=leap');
             ob_start();
@@ -170,6 +173,39 @@ final class FailureGuardTest extends TestCase
         }
     }
 
+    /**
+     * A module that asks a critical hook itself and gets the error must not go
+     * on to what it asked permission for.
+     */
+    public function testModuleAskingABrokenCriticalHookStopsThere(): void
+    {
+        $this->expectErrorLog();
+        $this->writeModule('fgasks', <<<'PHP'
+            \Lotgd\Modules::hook('insertcomment', ['seen' => []]);
+            $GLOBALS['fgasks_went_on'] = true;
+            PHP);
+        $this->hook('insertcomment', ['fgbroken']);
+        $this->hook('village', ['fgasks', 'fgfine']);
+
+        $result = Modules::hook('village', ['seen' => []]);
+
+        self::assertArrayNotHasKey('fgasks_went_on', $GLOBALS);
+        self::assertSame(['fgfine'], $result['seen']);
+    }
+
+    public function testOutputResetByTheBrokenModuleComesBack(): void
+    {
+        $this->expectErrorLog();
+        $this->hook('resets');
+        Output::getInstance()->rawOutput('before');
+
+        Modules::hook('resets', ['seen' => []]);
+
+        $output = (string) Output::getInstance()->getOutput();
+        self::assertStringStartsWith('before', $output);
+        self::assertStringNotContainsString('HALF DONE', $output);
+    }
+
     public function testErrorInsideATransactionReachesWhoeverOpenedIt(): void
     {
         $this->hook('village');
@@ -229,10 +265,13 @@ final class FailureGuardTest extends TestCase
         self::assertStringContainsString("in the module 'fgbroken'", (string) Output::getInstance()->getOutput());
     }
 
-    private function hook(string $name): void
+    /**
+     * @param list<string> $modules
+     */
+    private function hook(string $name, array $modules = ['fgbroken', 'fgfine']): void
     {
         $rows = [];
-        foreach (self::MODULES as $module) {
+        foreach ($modules as $module) {
             $rows[] = ['modulename' => $module, 'location' => $name, 'hook_callback' => $module . '_dohook', 'whenactive' => ''];
         }
         Database::$queryCacheResults['hook-' . $name] = $rows;

@@ -28,7 +28,8 @@ final class FailureGuard
      * Hooks whose answer is a permission, a check or a step that must not be
      * skipped. Going on without the module would let through what it exists to
      * stop (two-factor login, a mute, a private room) or lose data for good, so
-     * here the error still ends the page.
+     * here the error reaches the caller: the core page ends. When a module
+     * fired the hook, that module is left out, before it does what it asked for.
      */
     public const CRITICAL_HOOKS = [
         'addpetition',
@@ -41,11 +42,15 @@ final class FailureGuard
         'dk-preserve',
         'donation_adjustments',
         'everyhit',
+        'header-mail',
         'insertcomment',
+        'newday-intercept',
         'player-login',
         'pre-login',
         'process-createclan',
         'pvpmodifytargets',
+        'rawsql-execphp',
+        'rawsql-execsql',
         'validateprefs',
         'validatesettings',
     ];
