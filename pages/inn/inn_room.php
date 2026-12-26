@@ -42,6 +42,8 @@ if ($pay) {
             $session['user']['location'] = $iname;
             $session['user']['loggedin'] = 0;
             $session['user']['restorepage'] = "inn.php?op=strolldown";
+            // The login returns the player there only if the link is stored.
+            $session['allowednavs'] = [$session['user']['restorepage'] => true];
             Accounts::saveUser();
         }
         $session = array();
