@@ -536,19 +536,7 @@ if ($name != "") {
     }
 } elseif ($op == "logout") {
     if ($session['user']['loggedin']) {
-        $sql = "UPDATE " . Database::prefix("accounts") . " SET loggedin=0 WHERE acctid = " . (int) $session['user']['acctid'];
-        Database::query($sql);
-        \Lotgd\Presence::leave((int) $session['user']['acctid']);
-        DataCache::getInstance()->massinvalidate('charlisthomepage');
-        DataCache::getInstance()->invalidatedatacache("list.php-warsonline");
-
-        // Handle the change in number of users online
-        Translator::translatorCheckCollectTexts();
-
-        // Let's throw a logout module hook in here so that modules
-        // like the stafflist which need to invalidate the cache
-        // when someone logs in or off can do so.
-        HookHandler::hook("player-logout");
+        Accounts::logOut((int) $session['user']['acctid']);
 
         // Get allowed navs that are saved, not the ones in the user array, because they are empty (redirect clears)
         $sql = "SELECT restorepage, allowednavs FROM " . Database::prefix('accounts') . " WHERE acctid=" . (int) $session['user']['acctid'];

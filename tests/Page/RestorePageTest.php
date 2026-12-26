@@ -108,6 +108,20 @@ final class RestorePageTest extends TestCase
     }
 
     /**
+     * The room is a logout: without the shared steps the player stayed in the
+     * online lists, and modules never heard of it.
+     */
+    public function testTheInnRoomLogsOutLikeTheLogoutLink(): void
+    {
+        $root = dirname(__DIR__, 2);
+        foreach (['login.php', 'pages/inn/inn_room.php'] as $file) {
+            self::assertStringContainsString("Accounts::logOut((int) \$session['user']['acctid']);", (string) file_get_contents("$root/$file"), $file);
+        }
+        $room = (string) file_get_contents("$root/pages/inn/inn_room.php");
+        self::assertLessThan(strpos($room, "['loggedin'] = 0"), strpos($room, 'Accounts::logOut('), 'the hook needs the player still logged in');
+    }
+
+    /**
      * Sleeping at the inn logs out without login.php?op=logout, which stores
      * the link to the page the login returns to. The room has to do it itself,
      * before it saves; read from the source, as the page has no seam to call.

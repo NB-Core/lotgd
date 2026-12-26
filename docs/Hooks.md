@@ -106,7 +106,7 @@ the time limit still end the page.
 | `process-create` | `create.php` | `Http::allPost()` plus the newly created `acctid` | Run follow-up tasks (starter gear, welcome mail, etc.) after account creation. |
 | `check-login` | `login.php` | None | Abort or redirect during authentication (e.g., to enforce maintenance windows). |
 | `player-login` | `login.php` | None | React when a player successfully logs in (cache invalidation, welcome messages). |
-| `player-logout` | `login.php` | None | Clean up state when a player signs out (purge caches, revoke tokens). |
+| `player-logout` | `Lotgd\Accounts::logOut()` (`login.php`, a room at the inn) | None | Clean up state when a player signs out (purge caches, revoke tokens). |
 | `index` | `home.php` | None | Add navigation items or announcements above the login panel. |
 | `index-login` | `home.php` | None | Extend the login form (CAPTCHA, extra footnotes). |
 | `index_bottom` | `home.php` | None | Append information to the bottom of the public home page. |

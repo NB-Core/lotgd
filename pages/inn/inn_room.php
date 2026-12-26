@@ -40,6 +40,7 @@ if ($pay) {
                 DebugLog::add("spent $expense gold on an inn room");
             }
             $session['user']['location'] = $iname;
+            Accounts::logOut((int) $session['user']['acctid']);
             $session['user']['loggedin'] = 0;
             $session['user']['restorepage'] = "inn.php?op=strolldown";
             // The login returns the player there only if the link is stored.

@@ -13,6 +13,7 @@ use Lotgd\Buffs;
 use Lotgd\Commentary;
 use Lotgd\Doctrine\Bootstrap;
 use Lotgd\Entity\Account;
+use Lotgd\Modules\HookHandler;
 
 use const DATETIME_DATEMIN;
 
@@ -103,6 +104,31 @@ class Accounts
 
         self::persist();
         self::finishRequest();
+    }
+
+    /**
+     * The current player leaves the game: everything a logout has to do besides
+     * ending the session, for login.php and for every page that logs out
+     * itself (a room at the inn).
+     *
+     * Call it while the session user is still logged in; the hook's modules
+     * write preferences for them. The account is written first, so a list
+     * cached again right afterwards no longer holds the player.
+     */
+    public static function logOut(int $acctid): void
+    {
+        Database::query('UPDATE ' . Database::prefix('accounts') . ' SET loggedin=0 WHERE acctid = ' . $acctid);
+        Presence::leave($acctid);
+        DataCache::getInstance()->massinvalidate('charlisthomepage');
+        DataCache::getInstance()->invalidatedatacache('list.php-warsonline');
+
+        // Handle the change in number of users online
+        Translator::translatorCheckCollectTexts();
+
+        // Let's throw a logout module hook in here so that modules
+        // like the stafflist which need to invalidate the cache
+        // when someone logs in or off can do so.
+        HookHandler::hook('player-logout');
     }
 
     /**
