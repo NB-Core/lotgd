@@ -1052,6 +1052,9 @@ after step 2; the game then only records the new version:
 docker compose exec -T --user www-data web php bin/doctrine migrations:migrate --no-interaction
 ```
 
+Skip that command if you set a table prefix (`DB_PREFIX`): the command line does
+not apply it to the tables. The first page request does.
+
 The superuser **Diagnostics** page lists any migration that is still pending
 and can apply it. Afterwards, refresh changed modules before players do:
 

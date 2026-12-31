@@ -152,12 +152,13 @@ Modules can add types through the hook `showformextensions`: return
 the split definition and prints the input.
 
 The pages that save settings and preferences process only the fields the
-browser sends, and only scalar values:
+browser sends, and handle single values only:
 
 - an unchecked `checkbox` sends nothing, so it cannot be switched off there.
   Use `bool`;
 - `checklist` and `bitfield` send arrays, which the settings page and the user
-  editor skip. Use them in your own forms only.
+  editor skip and the player's preferences page cannot save reliably. Use them
+  in your own forms only.
 
 ### Which preferences players see
 
@@ -171,13 +172,15 @@ The player's preferences page shows, for active modules:
 - the `title` and `note` entries of sections that contain such a key.
 
 When a player saves, the hook `notifyuserprefchange` fires with `name`, `old`
-and `new`.
+and `new`. It does not say which module the preference belongs to, so choose
+distinct names if you listen for it.
 
 When an administrator saves module settings, the module's own hook
 `validatesettings` receives the posted values (set `validation_error` to refuse
 them), and `changesetting` fires for each changed value. The user editor calls
-`validateprefs` the same way. These two validation hooks reach only the module
-being edited; register them to use them.
+`validateprefs` the same way. The two validation hooks reach only the module
+being edited; `changesetting` reaches every module that registered it, with the
+module's name in `module`.
 
 ### Object preferences
 
@@ -191,11 +194,12 @@ your form and `module_delete_objprefs($type, $id)` when the object is removed.
 Administrators manage modules in `modules.php`.
 
 **Install** checks `requires`, stores the module row (inactive), calls
-`_install()` and then writes the default of every setting. `_install()` must
+`_install()` and then stores the default of every setting that declares one. `_install()` must
 return a true value. Installing does not activate.
 
 **Activate / deactivate** switches the module row. An inactive module's hooks,
-events and page do not run; its data stays.
+events and page do not run; its data stays. For up to 15 minutes its event can
+still be drawn (the list of events is cached); then nothing happens.
 
 **Automatic upgrade.** When an active module is first used after its file
 changed, the core re-reads the module information, removes all hooks and event
@@ -278,8 +282,8 @@ type; registering again replaces it.
 A location first rolls its base chance. If it succeeds, one event is drawn: each
 event gets its share of the total of all chances, but never more than its own
 raw chance. A single event with chance 30 therefore happens in 30% of the
-successful rolls. A list of events is cached, so a newly activated module can
-take some minutes to appear.
+successful rolls. The list of events is cached for 15 minutes, so a newly activated
+module can take that long to appear.
 
 The core then calls `<name>_runevent($type, $link)` (and afterwards the hook
 `runevent_<name>`). `$link` is the base URL of the location, ending in `?` or
@@ -318,8 +322,8 @@ Access:
   navigation; anything else ends on `badnav.php`. `override_forced_nav => true`
   switches the check off for this module's page.
 - `allowanonymous => true` lets visitors without a login run the page.
-- `runmodule.php` runs inactive modules when the URL contains `admin=1`. It does
-  not check any permission. Every administrative operation must call
+- `runmodule.php` leaves permissions to the module, also for administration
+  links (`admin=1`, which load inactive modules too). Every administrative operation must call
   `\Lotgd\SuAccess::check(SU_...)` itself, and a page with `allowanonymous` or
   `override_forced_nav` must check in `_run()` who may do what.
 
@@ -333,7 +337,9 @@ method and `op` value, `''` meaning no `op`:
 'partial' => ['GET' => ['', 'list'], 'POST' => ['buy']],
 ```
 
-`admin=1` requests and pages with `override_forced_nav` always load in full.
+The core reads the declaration from the stored module row, so a change to it
+takes effect with the next upgrade. `admin=1` requests always load in full; pages
+with `override_forced_nav` are not changed in place either.
 See [ReactiveCore.md](ReactiveCore.md) before declaring a page.
 
 ## Settings and preferences
@@ -377,6 +383,27 @@ the account is saved at the end of the page.
 table around a read-modify-write of a setting. While the lock is held, the
 request cannot use any other table, and it must not be taken inside a database
 transaction.
+
+### Other helper functions
+
+| Function | Use |
+| --- | --- |
+| `is_module_active($name)`, `is_module_installed($name, $version)` | Check for an optional partner module before using it. |
+| `get_module_info($name)` | The module's information array. |
+| `module_events($type, $chance, $link)` | Offer events of your own type on your page: rolls the base chance, runs one event and returns 1, or returns 0. `module_do_event($type, $module, false, $link)` continues or forces one module's event. |
+| `module_collect_events($type)` | The modules with an event of that type and their chances, without running one. |
+| `module_display_events($type, $script)` | The developers' table of events for your page. |
+| `module_editor_navs($like, $prefix)` | Links to every module with fields for an object type (`prefs-<type>`), for your own editor. |
+| `blockmodule($name)`, `unblockmodule($name)` | Keep a module's hooks and events out of the current request. |
+| `mass_module_prepare([$hook, ...])` | Loads the registrations of several hooks with one query, before a page fires many. |
+| `module_compare_versions($a, $b)` | Compares two version strings. |
+
+`load_module_settings()`, `load_module_prefs()`, `module_delete_userprefs()`,
+`module_status()`, `module_check_requirements()`, `module_condition()`,
+`module_wipehooks()`, `module_drophook()`, `module_dropeventhook()`,
+`injectmodule()`, `get_module_install_status()` and the `install_`, `uninstall_`,
+`activate_` and `deactivate_module()` functions belong to the core and the module
+manager; a module does not need them.
 
 ## Navigation
 
@@ -512,7 +539,7 @@ case 'async-handlers':
     break;
 ```
 
-Callable are public, non-static methods the class declares itself. A method
+Callable methods are public, non-static methods the class declares itself. A method
 returns a `Lotgd\Async\Response` (`assign()`, `append()`, `title()`, `call()`,
 `data()`). The browser calls it with
 `window.lotgd.async.call('MyShop', 'method', [arguments])`.

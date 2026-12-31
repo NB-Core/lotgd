@@ -118,7 +118,7 @@ While the challenge waits, every other page request (the Message of the Day, mai
    after which the player logs in again with the password. It does not remove passkeys.
 
 **Current limitation:** the challenge page does not add the confirmation address to the allowed links, and
-`confirm_disable` does not bypass that check, so opening the link ends on the bad-navigation page. Do not rely on
+`confirm_disable` does not bypass that check, so opening the link does not turn 2FA off: the player lands on the challenge page again. Do not rely on
 e-mail recovery; use the admin rescue below.
 
 ## Admin rescue of a locked-out player

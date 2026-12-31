@@ -338,7 +338,7 @@ In-game mail and outgoing e-mail.
 
 - `systemMail(int $to, string|array $subject, string|array $body, int $from = 0, bool $noemail = false): void` – stores an in-game mail; arrays are translated `sprintf` calls. The body is cut to setting `mailsizelimit`; mail from players is censored unless the recipient allows it; an e-mail copy is sent according to the recipient's preferences.
 - `send(array $to, string $body, string $subject, array $from, $cc = false, string $contenttype = 'text/plain', bool $withErrorInfo = false): bool|array` – e-mail via PHPMailer.
-- `deleteMessage(int $userId, int $messageId)`, `deleteMessages()`, `markRead()`, `markUnread()`, `inboxCount(int $userId, bool $onlyUnread = false): int`, `isInboxFull()`, `getInbox()`, `getMessage(): ?array`, `adjacentMessageIds()`. All are restricted to messages of `$userId`.
+- `deleteMessage(int $userId, int $messageId)`, `deleteMessages()`, `markRead()`, `markUnread()`, `inboxCount(int $userId, bool $onlyUnread = false): int`, `isInboxFull()`, `getInbox()`, `getMessage(int $userId, int $messageId): ?array`, `adjacentMessageIds(int $userId, int $messageId): array`. All are restricted to messages of `$userId`.
 
 ### Moderate
 
@@ -352,7 +352,7 @@ Static administration helpers: `listInstalled(?string $category = null, string $
 
 The core of the module system. Modules usually call it through the legacy functions (`get_module_pref()` and so on); see [Hooks.md](Hooks.md).
 
-- `hook(string $hookName, array $args = [], bool $allowInactive = false, $only = false)` – runs the registered callbacks by priority and returns the (possibly changed) `$args`. A throwing module is skipped and reported, except on critical hooks.
+- `hook(string $hookName, array $args = [], bool $allowInactive = false, $only = false)` – runs the registered callbacks by priority and returns the (possibly changed) `$args`. A throwing module is skipped and reported, except on critical hooks, inside a guarded action and inside an open transaction.
 - Settings: `getModuleSetting(string $name, ?string $module = null)`, `setModuleSetting()`, `incrementModuleSetting()`, `getAllModuleSettings()`.
 - User preferences: `getModulePref(string $name, ?string $module = null, ?int $user = null)`, `setModulePref(string $name, $value, ?string $module = null, ?int $user = null)`, `incrementModulePref()`, `clearModulePref()`, `getAllModulePrefs()`, `deleteUserPrefs()`. `$module` and `$user` default to the running module and the session user.
 - Object preferences: `getObjPref(string $type, $objid, string $name, ?string $module = null)`, `setObjPref()`, `incrementObjPref()`, `deleteObjPrefs()`.
@@ -373,7 +373,7 @@ Message of the Day and polls: `motdItem()`, `pollItem()`, `motdForm()`, `motdPol
 - `getmount(int $horse = 0): array` – the mount row, cached for an hour, `[]` if unknown.
 - `getInstance()->getPlayerMount()`, `setPlayerMount()`, `loadPlayerMount(int $horse)`.
 - `grantToCurrentUser(int $mountId): string` – sets `hashorse` and applies the mount buff; returns `GRANT_SUCCESS`, `GRANT_NOT_FOUND` or `GRANT_INVALID_BUFF`.
-- `prepareBuffForEditor()` – used by the mount editor.
+- `prepareBuffForEditor(mixed $storedBuff, int $mountId): array` – used by the mount editor.
 
 ### Names
 

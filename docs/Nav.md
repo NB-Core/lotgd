@@ -139,7 +139,7 @@ blockNav(string $link, bool $partial = false): void
 unblockNav(string $link, bool $partial = false): void
 ```
 
-Blocks or unblocks a link. With `$partial = true` the argument is a prefix of the link. Blocking is applied when the link is rendered, so it also affects links added before the call. An exact block always wins. A prefix block is overridden by an exact unblock of the link or by any matching prefix unblock, even one set before the block (unless it used the same string, which `blockNav()` removes). `isBlocked(string $link): bool` tests a link. A blocked link is neither shown nor allowed.
+Blocks or unblocks a link. With `$partial = true` the argument is a prefix of the link. Blocking is applied when the link is rendered, so it also affects links added before the call. An exact block always wins. A prefix block is overridden by an exact unblock of the link. Do not combine prefix blocks and prefix unblocks in one request: with an entry of the other kind already set, a call with `$partial = true` currently ends in a `TypeError`. `isBlocked(string $link): bool` tests a link. A blocked link is neither shown nor allowed.
 
 ## Other public methods
 

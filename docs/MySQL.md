@@ -232,7 +232,7 @@ such as `utf8mb4`.
 `synctable()` and `TableDescriptor::tableCreateFromDescriptor()` validate the
 provided charset and collation and throw an `InvalidArgumentException` for
 unknown or incompatible pairs. A failing statement throws a
-`Doctrine\DBAL\Exception`. Installation scripts can catch these exceptions to
+`Doctrine\DBAL\Exception`, or a `RuntimeException` on the old mysqli path. Installation scripts can catch these exceptions to
 surface clearer error messages:
 
 ```php
@@ -240,7 +240,7 @@ try {
     synctable(\Lotgd\MySQL\Database::prefix('mytable'), $desc);
 } catch (\InvalidArgumentException $e) {
     // unsupported charset/collation
-} catch (\Doctrine\DBAL\Exception $e) {
+} catch (\Doctrine\DBAL\Exception | \RuntimeException $e) {
     // SQL query failed
 }
 ```
@@ -257,7 +257,7 @@ An installed game applies pending migrations by itself on the next page request.
 php bin/doctrine migrations:migrate
 ```
 
-See [Doctrine.md](Doctrine.md#running-migrations) for the options and limits of the command line.
+See [Doctrine.md](Doctrine.md#running-migrations) for the options and limits of the command line; it must not be used with a table prefix.
 
 ## Session Persistence
 

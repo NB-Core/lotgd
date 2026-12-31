@@ -10,14 +10,14 @@ Superusers are accounts with one or more flags set in `superuser`, a bit field (
 
 | Constant (value) | Editor label | What it unlocks |
 | --- | --- | --- |
-| `SU_MEGAUSER` (1) | enable all permissions | Diagnostics page, Global User Functions, the ban editor, error details, may set any flag and delete superuser accounts. Despite the label it adds only `SU_EDIT_USERS` by itself; every other page needs its own flag. |
+| `SU_MEGAUSER` (1) | enable all permissions | Diagnostics page, Core News, Global User Functions, the ban editor, error details, may set any flag and delete superuser accounts. Despite the label it adds only `SU_EDIT_USERS` by itself; every other page needs its own flag. |
 | `SU_EDIT_MOUNTS` (2) | Edit Mounts | Mount and companion editors. |
 | `SU_EDIT_CREATURES` (4) | Edit Creatures & Taunts | Creature, taunt, death message and master editors. |
 | `SU_EDIT_PETITIONS` (8) | Handle Petitions | Petition viewer, open-petition count. |
-| `SU_EDIT_COMMENTS` (16) | Moderate Comments | Comment moderation, bios, nasty words, deleting news; editing other players' comments; exempt from mutes. |
+| `SU_EDIT_COMMENTS` (16) | Moderate Comments | Comment moderation, bios, nasty words, the *Del* link in the daily news; editing other players' comments; exempt from mutes. |
 | `SU_EDIT_DONATIONS` (32) | Manage Donations | Donator page. |
 | `SU_EDIT_USERS` (64) | Edit Users | User and title editors; receives security mails (refused page access, failed superuser logins). |
-| `SU_EDIT_CONFIG` (128) | Edit Game Configurations | [Game settings](Settings.md), module settings, Core News, Debug Analysis, Referring URLs, Stats, Game Log, log viewer; sees cache and debug warnings. |
+| `SU_EDIT_CONFIG` (128) | Edit Game Configurations | [Game settings](Settings.md), module settings, Debug Analysis, Referring URLs, Stats, Game Log, log viewer; sees cache and debug warnings. |
 | `SU_INFINITE_DAYS` (256) | Infinite Days | "New Day" link whenever wanted. |
 | `SU_EDIT_EQUIPMENT` (512) | Edit Armor & Weapons | Weapon and armor editors. |
 | `SU_EDIT_PAYLOG` (1024) | Manage Payment Log | Payment log. |
@@ -49,7 +49,8 @@ Rules:
   are hidden from the Hall of Fame and never expire.
 - **Opening a superuser page without the right kills the character** (dead, gold lost, a quarter of the experience
   lost), writes a news entry, logs a security event and mails everyone with `SU_EDIT_USERS`.
-- The web installer's admin account gets all editor flags and Raw SQL, but not Translator, Grotto access, Edit Bans
+- The web installer's admin account gets all editor flags, Developer, Infinite Days, View source, Never expires and
+  Raw SQL, but not Translator, Grotto access, Edit Bans
   or gamemaster (Megauser covers bans).
 
 ## Accessing the Control Panel
@@ -77,7 +78,7 @@ open) and *Quit to the heavens* (log out). Every value you can configure is desc
 | Nasty Word Editor | `badword.php` | `SU_EDIT_COMMENTS` | Filter words and exceptions |
 | Manage Modules | `modules.php` | `SU_MANAGE_MODULES` | [Modules](#enabling-modules) |
 | Game Settings | `configuration.php` | `SU_EDIT_CONFIG` | [Settings reference](Settings.md) |
-| Core News | `corenews.php` | `SU_EDIT_CONFIG` | [Version check](#version-check) |
+| Core News | `corenews.php` | `SU_MEGAUSER` | [Version check](#version-check) |
 | Global User Functions | `globaluserfunctions.php` | `SU_MEGAUSER` | One action: reset the dragon points of **all** players |
 | Debug Analysis | `debug.php` | `SU_EDIT_CONFIG` | Runtimes collected while `debug` is on |
 | Referring URLs | `referers.php` | `SU_EDIT_CONFIG` | Sites players came from. Opening it deletes rows older than `expirecontent` days (with 0: all). |
@@ -179,7 +180,7 @@ single entries (saving an empty translation deletes it). Collection is controlle
 
 - `paylog.php` lists PayPal notifications by month with yearly totals; unassigned payments link to the Donator Page.
 - `donators.php` finds a player and adds donation points with a reason (a negative number removes points); the
-  player is told by system mail.
+  player is told by system mail, except when you credit an entry of the payment log.
 - `payment.php` is the public PayPal IPN endpoint. It verifies each notification with PayPal, expects the receiver
   to be `paypalemail`, and credits `dpointspercurrencyunit` points per unit. It also accepts the receiver
   `logd@mightye.org`, which is written into the code. Errors are mailed to `gameadminemail`.

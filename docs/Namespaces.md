@@ -29,7 +29,7 @@ Methods and pitfalls of each class are described in [Lotgd.md](Lotgd.md).
 - **Censor** – replaces banned words in user supplied text.
 - **CharStats** – instance holding the sidebar statistics and rendering them.
 - **CheckBan** – checks IP, unique-id and account bans and turns banned visitors away.
-- **Commentary** – handles the comment system. Important methods are `addComment()` and `renderCommentary()`.
+- **Commentary** – handles the comment system. Important methods are `addCommentary()`, `commentDisplay()` and `viewCommentary()`.
 - **Cookies** – cookie helper for storing template preference and similar data.
 - **CreateString** – casts a value to string, serializing arrays.
 - **DataCache** – file cache for JSON data with `datacache()`, `updatedatacache()` and invalidation.
@@ -46,15 +46,15 @@ Methods and pitfalls of each class are described in [Lotgd.md](Lotgd.md).
 - **ErrorHandling** – sets the PHP error reporting level.
 - **Events** – helper for the random event system.
 - **ExpireChars** – maintenance job for expiring inactive characters.
-- **FightBar** – builds the in-combat navigation.
-- **ForcedNavigation** – used when the code sets `forcepage` to redirect the player.
+- **FightBar** – builds the HTML health bar shown in fights (`getBar()`).
+- **ForcedNavigation** – refuses requests for links the game did not offer the player, and claims the page's revision (`doForcedNav()`).
 - **Forest** – renders the forest navigation and description ([Forest.md](Forest.md)).
 - **Forms** – HTML forms from layout arrays, CSRF checks, post buttons and previews.
 - **GameLog** – writes server events to `gamelog`.
 - **Grant** – one-time links offered to a player for another player's request ([ReactiveCore.md](ReactiveCore.md#phase-5--as-built)).
 - **HolidayText** – lets the `holiday` module hook replace words in texts.
 - **Http** – reads and changes `$_GET`/`$_POST` values; it makes no HTTP requests (see `PullUrl`).
-- **LocalConfig** – reads the local configuration file.
+- **LocalConfig** – sets PHP's memory limit (128M) and execution time (90 s) for the request.
 - **Mail** – in-game mail and outgoing e-mail.
 - **Moderate** – moderation tools for the comment board.
 - **ModuleManager** – static list, install and activation helpers for module administration.
@@ -62,7 +62,7 @@ Methods and pitfalls of each class are described in [Lotgd.md](Lotgd.md).
 - **Motd** – message-of-the-day handling.
 - **MountName** – display names of the player's mount.
 - **Mounts** – mount data and granting a mount to the player.
-- **Names** – random name generator.
+- **Names** – reads and changes player names and titles (`getPlayerTitle()`, `changePlayerName()`, …).
 - **Nav** – the navigation builder ([Nav.md](Nav.md)).
 - **Newday** – new day and daily maintenance tasks.
 - **Nltoappon** – converts newlines to the `` `n `` colour code.
@@ -250,7 +250,7 @@ Builds and renders pages ([ReactiveCore.md](ReactiveCore.md#phase-1--pagestate))
 - **Page\SessionPanel** – the `lotgd-session` meta tag the session countdown and notices start from.
 - **Page\StoredPage** – adapts a page stored earlier for `badnav.php` and editor previews.
 - **Page\RestorePage** – remembers the page a login returns to (GET requests only).
-- **Page\AntiCheatData** – encoded data used by `Page::antiCheatProtection()`.
+- **Page\AntiCheatData** – not a class: a file of encoded data used by `Page::antiCheatProtection()`.
 
 ## \Lotgd\Paylog
 

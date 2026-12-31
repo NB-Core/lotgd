@@ -435,7 +435,9 @@ Doctrine migrations.
     The command reads `src/Lotgd/Config/migrations.php` and
     `src/Lotgd/Config/migrations-db.php` by default. If your configuration lives
     elsewhere, pass `--configuration` and `--db-configuration` with the
-    appropriate paths.
+    appropriate paths. With a table prefix, skip this step and open the game
+    instead: its first page request applies the migrations
+    ([why](docs/Doctrine.md#command-line)).
 
 Omitting `--from-version` bypasses legacy SQL entirely.
 

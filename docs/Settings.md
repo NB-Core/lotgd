@@ -107,7 +107,7 @@ The **Live features** table above the form shows which of these run and what is 
 | `validationtarget` | Which address gets the confirmation link | 0 old, 1 new | 0 | Used only with `requirevalidemail`. |
 | `requireemail` | An address is required | bool | 0 | |
 | `requirevalidemail` | The address must be confirmed | bool | 0 | Saving it turns `requireemail` on. Needs working mail **and non-empty** [verification texts](#extended-settings-mail-texts). |
-| `blockdupeemail` | One account per address | bool | 0 | Saving it turns `requirevalidemail` and `requireemail` on. |
+| `blockdupeemail` | One account per address | bool | 0 | Works only while `requireemail` is on. Turn that on yourself: saving this setting switches no other one on. |
 | `passwordminlength` | Shortest new password | 4–64 | 8 | Applies when a password is set; existing ones keep working. Values below 4 count as 4. |
 | `spaceinname` | Spaces allowed in names | bool | 0 | |
 | `allowoddadminrenames` | The user editor accepts names with any character | bool | 0 | |

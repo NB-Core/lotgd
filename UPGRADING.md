@@ -98,7 +98,8 @@ missing. No data migration or settings changes are required.
 1. Replace the code and run `composer install`, as for every update (step 3 above).
 2. Open any page: the migrations of 2.0.9 run automatically, as described under
    [Updates within 2.x no longer need the installer](#updates-within-2x-no-longer-need-the-installer).
-   `php bin/doctrine migrations:migrate` does the same from the command line.
+   `php bin/doctrine migrations:migrate` does the same from the command line, but only without a table prefix
+   (`DB_PREFIX`); see [Doctrine.md](docs/Doctrine.md#command-line).
 3. Run `php bin/modules-refresh` once, so modules are refreshed before players arrive
    (Docker: `docker compose exec -T --user www-data web php bin/modules-refresh`).
 4. Nothing else changes until you turn something on. *Game Settings* opens with the table **Live
@@ -602,6 +603,10 @@ Once the legacy upgrade is complete:
    supply `--configuration` and `--db-configuration` flags with the appropriate
    locations.
 3. This will apply all new **2.x schema changes**.
+
+With a table prefix (`DB_PREFIX`), skip this command and let the first page
+request apply the migrations: the command line does not know the prefix, see
+[Doctrine.md](docs/Doctrine.md#command-line).
 4. Watch for any DB prefix issues — these are now supported and should migrate correctly.
 
 
@@ -627,7 +632,7 @@ you can complete the upgrade purely from the command line:
    ```bash
    composer install --no-dev --optimize-autoloader
    ```
-3. Execute the Doctrine migrations:
+3. Execute the Doctrine migrations (not with a table prefix; step 4 does it then):
    ```bash
    php bin/doctrine migrations:migrate
    ```

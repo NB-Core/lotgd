@@ -16,6 +16,8 @@ These hooks return an associative array of template token => **list of output fr
 list with `implode()` and swaps it into the template, so append (`$args['token'][] = $html;`) instead of
 assigning. A string in place of the list is a `TypeError` that the module guard does not catch.
 
+How to write a module around these hooks is described in [ModuleDevelopment.md](ModuleDevelopment.md).
+
 The tables list every hook the core fires, by topic. "Return value: ignored" means the hook only lets a module
 act (output, navigation, state changes); changes to the arguments have no effect. Hooks fired by the modules
 bundled in `modules/` are in [their own section](#hooks-fired-by-bundled-modules).
