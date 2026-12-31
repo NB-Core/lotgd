@@ -247,7 +247,7 @@ Two hooks belong to events:
 | `pvpwarning` | `Lotgd\Pvp::warn()` | `['dokill' => bool]` | ignored | PvP immunity warning; `dokill` true means the immunity is being given up. |
 | `pvpmodifytargets` | `Lotgd\Pvp` | List of target account rows | The rows listed | Filter or mark targets. Critical. |
 | `pvpcount` | `Lotgd\Pvp` | `['count' => int, 'loc' => string]` | `handled` => true suppresses the core line | Per other location with sleeping targets. |
-| `pvpadjust` | `Lotgd\Pvp::setupTarget()` | The opponent row | The row that is fought | Change the opponent's stats. |
+| `pvpadjust` | `Lotgd\Pvp::setupTarget()` | The opponent row | The row that is fought | Change the opponent's stats. With `acctid` 0 the player fights a monster instead: no account is changed and no mail is sent; `pvpwin` and `pvploss` still fire. |
 | `pvpwin` | `Lotgd\Pvp::victory()` | `['pvpmessageadd' => string, 'handled' => bool, 'badguy' => array, 'options' => array]` | `pvpmessageadd` goes into the mail; `handled` => true | `handled` only suppresses the core news entry; gold and experience are still processed. |
 | `pvploss` | `Lotgd\Pvp::defeat()` | `['pvpmsgadd' => string, 'taunt' => string, 'handled' => bool, 'badguy' => array, 'options' => array]` | `pvpmsgadd`, `handled` | As `pvpwin`. Note the different key name for the mail text. |
 | `encounter-accepted` | `Lotgd\Encounter` | `['encounter' => array]` | ignored | A live duel or other encounter was accepted. Runs after the action committed: an exception is only logged and undoes nothing. |

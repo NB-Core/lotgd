@@ -38,6 +38,7 @@ Everything below covers the path from 1.3.2 through the 2.0 release candidates a
 - Forms: an unchecked `checkbox` is saved, and a `radio` or `checklist` option with the value `0` no longer ends the list.
 - Modules: a preference created by `increment_module_pref()` read double until the next page, `increment_module_objpref()` by 0 could fail, and activating or deactivating a module takes effect on its events at once.
 - Hooks: `clan-setrank` with `handled` also stops a removal, `clan-delete` also fires when character deletion disbands a clan, and `notifyuserprefchange` names the module.
+- PvP against a monster that a module puts in the player's place (`pvpadjust` with `acctid` 0) sends no mail to account 0 and no longer says that the player has leveled down.
 - Viewing a petition that names no abusive player no longer looks for one in its text.
 
 - Two-factor login could end in a loop: when the browser requested another page while the challenge was open (the Message of the Day, mail, a second tab), a passkey led to "your navigation is broken", from there back to the challenge, and that page offered only the logout. A token was refused once. The challenge's own steps now work whatever else the browser requested, and a challenge already passed takes the player on.

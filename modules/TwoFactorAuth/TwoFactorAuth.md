@@ -243,7 +243,7 @@ Why direct `runmodule.php` fetch is problematic in this context:
 ### Recovery and fallback
 
 - TOTP remains available next to passkeys.
-- A player who loses every second factor needs the [admin rescue](#admin-rescue-of-a-locked-out-player); the recovery link turns off TOTP only, see its limitation above.
+- A player who loses every second factor needs the [admin rescue](#admin-rescue-of-a-locked-out-player) if they can no longer read the mail of their account either.
 - Passwordless login is not offered.
 
 ### Challenge polling behaviour and failure modes

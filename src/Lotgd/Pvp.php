@@ -132,10 +132,7 @@ class Pvp
             ['acctid' => (int) $badguy['acctid']],
             ['acctid' => ParameterType::INTEGER]
         );
-        $row = Database::fetchAssoc($result);
-        if (!isset($row['gold'])) {
-            $row['gold'] = 0;
-        }
+        $row = Database::fetchAssoc($result) ?: ['gold' => 0];
         if (!isset($badguy['creaturegold'])) {
             $badguy['creaturegold'] = 0;
         }
@@ -179,6 +176,12 @@ class Pvp
 
         $args = ['pvpmessageadd' => '', 'handled' => false, 'badguy' => $badguy, 'options' => $options];
         $args = HookHandler::hook('pvpwin', $args);
+
+        // A module may have put a monster in the player's place (pvpadjust with
+        // acctid 0): nobody to write to, and no account that loses anything.
+        if ((int) $badguy['acctid'] <= 0) {
+            return $args['handled'];
+        }
 
         if ($session['user']['sex'] == SEX_MALE) {
             $msg = "`2While you were in %s, `^%s`2 initiated an attack on you with his `^%s`2, and defeated you!`n`nYou noticed he had an initial hp of `^%s`2 and just before you died he had `^%s`2 remaining.`n`nAs a result, you lost `\$%s%%`2 of your experience (approximately %s points), and `^%s`2 gold.`n%s`nDon't you think it's time for some revenge?`n`n`b`7Technical Notes:`b`nAlthough you might not have been in %s`7 when you got this message, you were in %s`7 when the fight was started, which was at %s according to the server (the fight lasted about %s).";
@@ -272,7 +275,10 @@ class Pvp
             ['acctid' => (int) $badguy['acctid']],
             ['acctid' => ParameterType::INTEGER]
         );
-        $row = Database::fetchAssoc($result);
+        // No account when a module put a monster in the player's place (pvpadjust
+        // with acctid 0): nobody to write to, and no account that gains anything.
+        $row = Database::fetchAssoc($result) ?: ['level' => 0];
+        $isPlayer = $badguy['acctid'] > 0;
 
         $wonexp = round($session['user']['experience'] * $settings->getSetting('pvpdefgain', 10) / 100, 0);
         if ($settings->getSetting('pvphardlimit', 0)) {
@@ -291,7 +297,7 @@ class Pvp
         $args = HookHandler::hook('pvploss', $args);
 
         $msg = '`^%s`2 attacked you while you were in %s`2, but you were victorious!`n`n';
-        if ($row['level'] < $badguy['creaturelevel']) {
+        if ($isPlayer && $row['level'] < $badguy['creaturelevel']) {
             $output->output('`cThis player has leveled down!!!`c');
             $msg .= 'You would have received `^%s`2 experience and `^%s`2 gold, `$however it seems you lost it all when you got back to level 1...';
         } elseif ($badguy['creaturelevel'] == 15) {
@@ -300,13 +306,15 @@ class Pvp
             $msg .= 'You received `^%s`2 experience and `^%s`2 gold';
         }
         $msg .= '!`n%s`n`0';
-        Mail::systemMail(
-            $badguy['acctid'],
-            Translator::sprintfTranslate(['`2You were successful while you were in %s`2', $killedloc]),
-            Translator::sprintfTranslate($msg, $session['user']['name'], $killedloc, $wonexp, $winamount, $args['pvpmsgadd'])
-        );
+        if ($isPlayer) {
+            Mail::systemMail(
+                $badguy['acctid'],
+                Translator::sprintfTranslate(['`2You were successful while you were in %s`2', $killedloc]),
+                Translator::sprintfTranslate($msg, $session['user']['name'], $killedloc, $wonexp, $winamount, $args['pvpmsgadd'])
+            );
+        }
 
-        if ($row['level'] >= $badguy['creaturelevel']) {
+        if ($isPlayer && $row['level'] >= $badguy['creaturelevel']) {
             $sql = 'UPDATE ' . Database::prefix('accounts') . ' SET gold = gold + :winamount, experience = experience + :wonexp, version = version + 1 WHERE acctid = :acctid';
             // The defender is the one who gains here, so they are the actor and the
             // attacker is the target -- the mirror of the "being slain by" entry
