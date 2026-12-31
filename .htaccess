@@ -48,6 +48,11 @@ Options -Indexes
 <IfModule mod_rewrite.c>
     RewriteEngine On
 
+    # The dotfile rule above sees file names only. This one covers everything
+    # inside a dot directory (.git/config). Only /.well-known at the top stays
+    # reachable so that ACME HTTP-01 challenges work.
+    RewriteRule ^\.(?!well-known(/|$))|/\. - [F,L]
+
     # src/ is not web content either, but it ships two browser scripts that
     # legacy modules load by their current URL (EDom emits
     # <script src='src/Lotgd/e_dom.js'>, and modules may reference
@@ -83,8 +88,8 @@ Options -Indexes
 #   location ~ ^/(lib|modules|pages|async/common)/.*\.php$ { return 403; }
 #   location = /cron.php { return 403; }
 #   location ~ /datacache-[^/]*$ { return 403; }
-#   # Keep /.well-known reachable so ACME HTTP-01 challenges still work.
-#   location ~ /\.(?!well-known) { return 403; }
+#   # Only /.well-known at the top stays reachable so ACME HTTP-01 challenges work.
+#   location ~ ^/\.(?!well-known(/|$))|^/.+/\. { return 403; }
 #   location ~ \.(bak|dist|htm|ini|lock|log|md|neon|sh|sql|twig|ya?ml)$ { return 403; }
 #   location ~ ^/(composer\.json|Dockerfile|phpunit\.xml|phpcs\.xml)$ { return 403; }
 # ----------------------------------------------------------------------

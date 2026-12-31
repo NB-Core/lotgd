@@ -30,7 +30,7 @@ function twofactorauth_getmoduleinfo(): array
 
     return [
         'name' => 'Two Factor Auth',
-        'version' => '1.0.1',
+        'version' => '1.0.2',
         'author' => 'Oliver Brendei',
         'category' => 'Security',
         'download' => 'core_module',
@@ -62,7 +62,7 @@ function twofactorauth_getmoduleinfo(): array
             'backup_codes_hash' => 'Optional backup code hash,viewonly',
             'pending_challenge' => 'Whether login is currently pending second factor,bool|0',
             'pending_since' => 'Unix time when the challenge was started,int|0',
-            'failed_attempts' => 'Failed challenge attempts for current pending session,int|0',
+            'failed_attempts' => 'Failed challenge attempts since the last success,int|0',
             'locked_until' => 'Unix time until next allowed attempt,int|0',
             'disable_token_hash' => 'Hash of active disable token,viewonly',
             'disable_token_expires' => 'Unix expiry for disable token,int|0',
@@ -196,7 +196,8 @@ function twofactorauth_dohook(string $hookname, array $args): array
             break;
 
         case 'player-logout':
-            twofactorauth_clear_pending_state();
+            // Keeps the lockout: logging out and in again must not grant new attempts.
+            twofactorauth_clear_challenge_flags();
             twofactorauth_clear_resume_snapshot();
             break;
 
@@ -213,8 +214,8 @@ function twofactorauth_dohook(string $hookname, array $args): array
             if (($session['twofactorauth_pending'] ?? false) === true) {
                 set_module_pref('pending_challenge', 1);
                 set_module_pref('pending_since', time());
-                set_module_pref('failed_attempts', 0);
-                set_module_pref('locked_until', 0);
+                // failed_attempts and locked_until stay: whoever knows the password
+                // could otherwise lift the lockout by logging in again.
 
                 twofactorauth_persist_staged_resume_snapshot();
                 twofactorauth_clear_session_staging_keys();
@@ -873,16 +874,26 @@ function twofactorauth_handle_disable_confirmation(Output $output): void
 }
 
 /**
- * Clear current challenge flags after success, disable, or logout.
+ * End the challenge and its lockout, after success or when 2FA is off.
  *
  * @param int|null $acctId Needed during player-login, see there; null is the current player
  */
 function twofactorauth_clear_pending_state(?int $acctId = null): void
 {
-    set_module_pref('pending_challenge', 0, 'twofactorauth', $acctId);
-    set_module_pref('pending_since', 0, 'twofactorauth', $acctId);
+    twofactorauth_clear_challenge_flags($acctId);
     set_module_pref('failed_attempts', 0, 'twofactorauth', $acctId);
     set_module_pref('locked_until', 0, 'twofactorauth', $acctId);
+}
+
+/**
+ * Clear the flags of the current challenge, but keep failed attempts and lock.
+ *
+ * @param int|null $acctId Null is the current player
+ */
+function twofactorauth_clear_challenge_flags(?int $acctId = null): void
+{
+    set_module_pref('pending_challenge', 0, 'twofactorauth', $acctId);
+    set_module_pref('pending_since', 0, 'twofactorauth', $acctId);
     set_module_pref('disable_token_uri', '', 'twofactorauth', $acctId);
 }
 

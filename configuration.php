@@ -306,7 +306,12 @@ switch ($type_setting) {
                         }
                         $hasSaved = $settings->saveSetting($key, $value);
                         $output->output("Setting %s to %s (Saved: %s)`n", $key, $value, $hasSaved ? "`2Yes`0" : '`$No`0');
-                        gamelog("`@Changed core setting `^$key`@ from `#{$old[$key]}`@ to `&$value`0", "settings");
+                        // The game log is read by more people than this page.
+                        if ('gamemailpassword' === $key) {
+                            gamelog("`@Changed core setting `^$key`0", "settings");
+                        } else {
+                            gamelog("`@Changed core setting `^$key`@ from `#{$old[$key]}`@ to `&$value`0", "settings");
+                        }
                         // Notify every module
                         HookHandler::hook(
                             "changesetting",

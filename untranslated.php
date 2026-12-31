@@ -13,6 +13,7 @@ use Lotgd\Translator;
 use Lotgd\Settings;
 use Lotgd\Random;
 use Lotgd\Sanitize;
+use Lotgd\Security\Escape;
 use Doctrine\DBAL\ParameterType;
 
 // translator ready
@@ -195,7 +196,8 @@ if ($op == "list") {
         $intext = Http::post('intext');
         $outtext = Http::post('outtext');
         $namespace = Http::post('namespace');
-        $language = Http::post('language');
+        // The form always shows the translator's own language, which was checked above.
+        $language = $session['user']['prefs']['language'];
         if ($outtext <> "") {
             $login = $session['user']['login'];
             $connection->executeStatement(
@@ -256,11 +258,11 @@ if ($op == "list") {
             $output->rawOutput("<tr><td width='30%'>");
             $output->output("Namespace: %s", $row['namespace']);
             $output->rawOutput("</td><td></td></tr>");
-            $output->rawOutput("<tr><td width='30%'><textarea cols='35' rows='4' name='intext'>" . $row['intext'] . "</textarea></td>");
+            $output->rawOutput("<tr><td width='30%'><textarea cols='35' rows='4' name='intext'>" . Escape::html((string) $row['intext']) . "</textarea></td>");
             $output->rawOutput("<td width='30%'><textarea cols='25' rows='4' name='outtext'></textarea></td></tr></table>");
             $output->rawOutput("<input type='hidden' name='id' value='{$row['id']}'>");
-            $output->rawOutput("<input type='hidden' name='language' value='{$row['language']}'>");
-            $output->rawOutput("<input type='hidden' name='namespace' value='{$row['namespace']}'>");
+            $output->rawOutput("<input type='hidden' name='language' value='" . Escape::html((string) $row['language']) . "'>");
+            $output->rawOutput("<input type='hidden' name='namespace' value='" . Escape::html((string) $row['namespace']) . "'>");
             $output->rawOutput("<input type='submit' value='$submit' class='button'>");
             $output->rawOutput("</form>");
             $output->rawOutput("<form action='untranslated.php' method='post'>" . Forms::csrfField());

@@ -58,6 +58,13 @@ composer.lock
 cron.php
 .env
 dbconnect.php.bak
+.env
+.git/config
+.git/refs/heads/master
+modules/example/.git/config
+.git/hooks/script.js
+modules/example/.well-known/config
+.well-known/.git/config
 config/async.settings.php.dist
 logs/bootstrap.log
 vendor/autoload.php
@@ -74,6 +81,7 @@ async/common/settings.php
 # Paths that must stay reachable. Any status but 403 or 404 passes.
 public_paths='
 index.php
+.well-known/acme-challenge/token
 src/Lotgd/e_dom.js
 templates_twig/aurora/assets/style.css
 images/mydatacache-banner.png

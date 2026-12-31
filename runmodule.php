@@ -30,8 +30,13 @@ DateTime::getMicroTime();
 // Determine which module should be executed
 $module = (string) Http::get('module');
 
+// admin=1 also loads an inactive module, for the editors linked from the Grotto.
+// Everyone else gets active modules only: a module switched off has to be off.
+$loadInactive = Http::get('admin')
+    && ((int) ($session['user']['superuser'] ?? 0) & (0xFFFFFFFF & ~SU_DOESNT_GIVE_GROTTO)) !== 0;
+
 // Load and execute the requested module if it exists and is active
-if (Modules::inject($module, Http::get('admin') ? true : false)) {
+if (Modules::inject($module, $loadInactive)) {
         $info = Modules::getModuleInfo($module);
     if (!isset($info['allowanonymous'])) {
         $allowanonymous = false;
