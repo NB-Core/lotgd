@@ -203,13 +203,16 @@ tables are `utf8mb4`.
 ### Exporting and Importing
 - Export a single language to SQL for offline work:
   ```bash
-  mysqldump --skip-add-drop-table --compact lotgd translations \
+  mysqldump --no-create-info --compact lotgd translations \
     --where="language='de'" > de.sql
   ```
 - To import back into a different server use `mysql` or the database GUI:
   ```bash
   mysql lotgd < de.sql
   ```
+  The rows keep their number (`tid`, the primary key). On a server that already has translations with
+  the same numbers the import stops with a duplicate-key error; load the file into an empty copy of
+  the table there and insert the other columns from it.
 - When sharing translations with others consider committing the SQL file to version control.
 
 ## Best Practices
@@ -255,7 +258,7 @@ $gold = 3;
 $phrase = ($gold == 1)
     ? translate('You gain %s gold.','forest')
     : translate('You gain %s gold pieces.','forest');
-output($phrase, $gold);
+output_notl($phrase, $gold); // already translated
 ```
 
 ### Can I translate modules installed via Composer?

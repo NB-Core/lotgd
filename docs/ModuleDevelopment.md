@@ -404,6 +404,8 @@ transaction.
 `injectmodule()`, `get_module_install_status()` and the `install_`, `uninstall_`,
 `activate_` and `deactivate_module()` functions belong to the core and the module
 manager; a module does not need them.
+`get_racename($race)` returns the translated name of a race, without an argument
+that of the current player.
 
 ## Navigation
 
