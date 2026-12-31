@@ -330,9 +330,10 @@ class DoctrineConnection
             return $this->makeResult([['words' => '']]);
         }
 
-        if (preg_match('/SELECT\s+\*\s+FROM\s+' . preg_quote(Database::prefix('settings'), '/') . '/i', $sql)) {
+        if (preg_match('/SELECT\s+\*\s+FROM\s+' . preg_quote(Database::prefix('settings'), '/') . '(_extended)?\b/i', $sql, $matches)) {
             $rows = [];
-            foreach (Database::$settings_table as $setting => $value) {
+            $table = isset($matches[1]) ? Database::$settings_extended_table : Database::$settings_table;
+            foreach ($table as $setting => $value) {
                 $rows[] = [
                     'setting' => (string) $setting,
                     'value'   => $value,

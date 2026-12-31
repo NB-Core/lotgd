@@ -222,6 +222,30 @@ namespace Lotgd\Tests {
             $this->assertSame(DATETIME_DATEMAX, $statement['params'][3] ?? null);
         }
 
+        public function testAPermanentBanFromTheUserEditorDoesNotExpireAtOnce(): void
+        {
+            global $_POST;
+            $_POST = [
+                'type'     => 'ip',
+                'ip'       => '8.8.8.8',
+                'duration' => '0',
+                'reason'   => 'Testing',
+            ];
+
+            Database::$mockResults = [[['acctid' => 42]]];
+
+            $include = static function (): void {
+                global $session, $_POST, $_SERVER;
+
+                require __DIR__ . '/../pages/user/user_saveban.php';
+            };
+            \Closure::bind($include, null, null)();
+
+            $statement = $this->connection->executeStatements[0] ?? null;
+            $this->assertNotNull($statement, 'Expected an INSERT statement to be recorded.');
+            $this->assertSame(DATETIME_DATEMAX, $statement['params'][3] ?? null);
+        }
+
         public function testRemoveBanHonoursDatetimeBounds(): void
         {
             global $_GET;

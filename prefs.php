@@ -439,7 +439,7 @@ if ($op == "suicide" && $settings->getSetting('selfdelete', 0) != 0) {
             if (isset($nonsettings[$key]) && $nonsettings[$key]) {
                 continue;
             }
-            if (!isset($allowedPrefKeys[$key])) {
+            if (!isset($allowedPrefKeys[$key]) || is_array($val)) {
                 continue;
             }
             if (
@@ -457,7 +457,8 @@ if ($op == "suicide" && $settings->getSetting('selfdelete', 0) != 0) {
                 $key = $x[1];
                 HookHandler::hook(
                     "notifyuserprefchange",
-                    array("name" => $key,
+                    array("module" => $module,
+                            "name" => $key,
                             "old" => (isset($oldvalues[$module . "___" . $key]) ? $oldvalues[$module . "___" . $key] : ''),
                             "new" => $val)
                 );

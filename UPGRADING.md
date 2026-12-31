@@ -98,8 +98,8 @@ missing. No data migration or settings changes are required.
 1. Replace the code and run `composer install`, as for every update (step 3 above).
 2. Open any page: the migrations of 2.0.9 run automatically, as described under
    [Updates within 2.x no longer need the installer](#updates-within-2x-no-longer-need-the-installer).
-   `php bin/doctrine migrations:migrate` does the same from the command line, but only without a table prefix
-   (`DB_PREFIX`); see [Doctrine.md](docs/Doctrine.md#command-line).
+   `php bin/doctrine migrations:migrate` does the same from the command line. In 2.0.9 itself that works only
+   without a table prefix (`DB_PREFIX`); see [Doctrine.md](docs/Doctrine.md#command-line).
 3. Run `php bin/modules-refresh` once, so modules are refreshed before players arrive
    (Docker: `docker compose exec -T --user www-data web php bin/modules-refresh`).
 4. Nothing else changes until you turn something on. *Game Settings* opens with the table **Live

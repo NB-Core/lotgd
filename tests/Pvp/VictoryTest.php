@@ -227,4 +227,48 @@ final class VictoryTest extends TestCase
             self::defenderUpdate()['sql']
         );
     }
+
+    /**
+     * A module can put a monster in the player's place (pvpadjust with acctid
+     * 0). There is no account then: nothing to take, nobody to write to.
+     */
+    public function testAMonsterInThePlayersPlaceTouchesNoAccount(): void
+    {
+        global $session;
+
+        $this->runVictory(0, ['acctid' => 0]);
+        self::assertSame([], self::accountAndMailWrites(), 'victory() must not write to an account or a mailbox');
+        self::assertSame(0.0, (float) $session['user']['gold']);
+
+        CoreDatabase::resetDoctrineConnection();
+        Database::$mockResults = [[]];
+        $session['user']['gold'] = 100;
+        $session['user']['experience'] = 1000;
+        $output = Output::getInstance();
+        $before = strlen($output->getOutput());
+
+        Pvp::defeat([
+            'acctid' => 0,
+            'creaturename' => 'Monster',
+            'creaturelevel' => 5,
+            'creatureweapon' => 'Claws',
+        ], 'the field', 'taunt');
+
+        self::assertSame([], self::accountAndMailWrites(), 'defeat() must not write to an account or a mailbox');
+        self::assertStringNotContainsString('leveled down', substr($output->getOutput(), $before));
+        self::assertSame(0, (int) $session['user']['gold'], 'the attacker still pays for the defeat');
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function accountAndMailWrites(): array
+    {
+        $writes = array_column(CoreDatabase::getDoctrineConnection()->executeStatements, 'sql');
+
+        return array_values(array_filter(
+            array_merge($writes, Database::$queries),
+            static fn (string $sql): bool => preg_match('/^\s*(UPDATE|INSERT INTO) \S*(accounts|mail)\b/i', $sql) === 1
+        ));
+    }
 }

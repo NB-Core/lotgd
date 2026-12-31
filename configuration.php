@@ -202,7 +202,7 @@ switch ($type_setting) {
 
             case "save":
                 include_once("lib/gamelog.php");
-                $blockDupEmail = Http::post('blockdupemail');
+                $blockDupEmail = Http::post('blockdupeemail');
                 $requireValidEmail = Http::post('requirevalidemail');
                 $requireEmail = Http::post('requireemail');
 
@@ -211,7 +211,8 @@ switch ($type_setting) {
                         (int) $requireValidEmail !== 1
                 ) {
                     httppostset('requirevalidemail', "1");
-                    $output->output("`brequirevalidemail has been set since blockdupemail was set.`b`n");
+                    $requireValidEmail = 1;
+                    $output->output("`brequirevalidemail has been set since blockdupeemail was set.`b`n");
                 }
                 if (
                     (int) $requireValidEmail === 1 &&

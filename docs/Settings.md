@@ -107,7 +107,7 @@ The **Live features** table above the form shows which of these run and what is 
 | `validationtarget` | Which address gets the confirmation link | 0 old, 1 new | 0 | Used only with `requirevalidemail`. |
 | `requireemail` | An address is required | bool | 0 | |
 | `requirevalidemail` | The address must be confirmed | bool | 0 | Saving it turns `requireemail` on. Needs working mail **and non-empty** [verification texts](#extended-settings-mail-texts). |
-| `blockdupeemail` | One account per address | bool | 0 | Works only while `requireemail` is on. Turn that on yourself: saving this setting switches no other one on. |
+| `blockdupeemail` | One account per address | bool | 0 | Works only while `requireemail` is on. Saving the form with this on also turns on `requirevalidemail` and `requireemail`. |
 | `passwordminlength` | Shortest new password | 4–64 | 8 | Applies when a password is set; existing ones keep working. Values below 4 count as 4. |
 | `spaceinname` | Spaces allowed in names | bool | 0 | |
 | `allowoddadminrenames` | The user editor accepts names with any character | bool | 0 | |
@@ -262,7 +262,7 @@ between `multibasemin` and `multibasemax`, adjusted by the search type, and neve
 | `instantexp` | Experience as soon as each enemy falls | bool | 0 |
 | `maxattacks` | Enemies attacking per round | 1–10 | 4 |
 | `multibasemin` / `multibasemax` | Base number | 0–50 | 2 / 3 |
-| `multislummin` / `multislummax` | Subtracted when slumming | 0–50 | 0 / (**`multislummax` is not read**: the code uses `multibasemax` as the upper bound) |
+| `multislummin` / `multislummax` | Subtracted when slumming | 0–50 | 0 / 1 |
 | `multithrillmin` / `multithrillmax` | Added when thrill seeking | 0–50 | 1 / 2 |
 | `multisuimin` / `multisuimax` | Added when searching suicidally | 0–50 | 2 / 4 |
 
@@ -305,7 +305,7 @@ between `multibasemin` and `multibasemax`, adjusted by the search type, and neve
 | --- | --- | --- | --- | --- |
 | `mailsizelimit` | Longest message | int (characters) | 1024 | Longer text is cut. |
 | `inboxlimit` | Messages per inbox | int | 50 | A full inbox refuses new mail from players. |
-| `oldmail` | Delete messages older than (days) | int | 14 | There is no "keep forever" value: 0 deletes all mail at the next cleanup. |
+| `oldmail` | Delete messages older than (days) | int | 14 | 0 = keep forever. |
 | `superuseryommessage` | Notice shown when writing to staff | textarea | a standard warning about asking for gold or items | |
 | `onlyunreadmails` | Only unread mail counts toward `inboxlimit` | bool | 1 | |
 
@@ -334,14 +334,14 @@ a flag that hides them from the Hall of Fame, never expire.
 
 | Key | Meaning | Default | Effect / pitfall |
 | --- | --- | --- | --- |
-| `expirecontent` | Days to keep comments, news and the moderation archive; 0 = forever | 180 | Also the age limit for referrer rows: with 0, opening `referers.php` deletes them all. |
+| `expirecontent` | Days to keep comments, news and the moderation archive; 0 = forever | 180 | Also the age limit for referrer rows, applied when `referers.php` is opened. |
 | `expiredebuglog` | Days to keep the character debug log; 0 = forever | 18 | |
 | `expirefaillog` | Days to keep failed logins; 0 = forever | 1 | |
 | `expiregamelog` | Days to keep the Game Log; 0 = forever | 30 | |
 | `expiretrashacct` | Delete never-played accounts (level 1, under 10 experience, no dragon kill) after this many idle days plus one; 0 = never | 1 | |
 | `expirenewacct` | Delete level-1 accounts without a dragon kill after this many idle days; 0 = never | 10 | |
 | `expireoldacct` | Delete any account after this many idle days; 0 = never | 45 | |
-| `expirenotificationdays` | Intended: days before expiry to send the warning mail | none | **Not read.** The code uses the key `notifydaysbeforedeletion` (default 5), which has no form field. The notice goes out `expireoldacct` minus that many days after the last visit, and also when `expireoldacct` is 0. |
+| `expirenotificationdays` | Days before expiry to send the warning mail | 5 | The notice goes out `expireoldacct` minus this many days after the last visit; none when `expireoldacct` is 0. |
 | `LOGINTIMEOUT` | Seconds without activity before a player counts as logged out | 900 | |
 
 ## High Load Optimization
@@ -406,15 +406,15 @@ See the [Translations guide](TranslationsGuide.md).
 
 ## Extended settings (mail texts)
 
-*Game Settings → Extended settings*, stored in `settings_extended`. **They start empty**: the English texts in
-`src/Lotgd/Config/settings_extended.php` are not loaded into the table. Copy them (or write your own) before you
-turn on `requirevalidemail` or rely on password reset, expiry or new-mail messages. Plain text, no colour codes.
+*Game Settings → Extended settings*, stored in `settings_extended`. A text that is missing or empty is filled with the English one from
+`src/Lotgd/Config/settings_extended.php` the first time it is needed, so an emptied field comes back with the
+shipped text. Plain text, no colour codes; `` `n `` is a line break.
 
 | Keys (subject / text) | Sent when | Placeholders that are replaced |
 | --- | --- | --- |
 | `verificationmailsubject` / `verificationmailtext` | A new account must confirm its address | `{login}`, `{acctid}`, `{emailaddress}`, `{gameurl}` (`serverurl` + `/create.php`), `{validationid}` (required) |
-| `forgottenpasswordmailsubject` / `forgottenpasswordmailtext` | A password reset is requested | `{login}`, `{acctid}`, `{emailaddress}`, `{gameurl}`, `{requester_ip}` (lower case, although the form note says `{requester_IP}`), `{forgottenid}` (required) |
-| `expirationnoticesubject` / `expirationnoticetext` | An account is about to expire | In the text only: `{charname}` (the form note says `{charactername}`, which is not replaced) and `{server}`. Sent as HTML; `` `n `` is not converted. |
+| `forgottenpasswordmailsubject` / `forgottenpasswordmailtext` | A password reset is requested | `{login}`, `{acctid}`, `{emailaddress}`, `{gameurl}`, `{requester_ip}`, `{forgottenid}` (required) |
+| `expirationnoticesubject` / `expirationnoticetext` | An account is about to expire | In the text only: `{charname}` and `{server}`. Sent as HTML. |
 | `notificationmailsubject` / `notificationmailtext` | A player received mail and wants to be told | `{subject}`, `{body}`, `{sendername}`, `{receivername}`, `{gameurl}` |
 
 The links in the default texts are `{gameurl}?op=val&id={validationid}` and `{gameurl}?op=forgotval&id={forgottenid}`.
@@ -426,7 +426,7 @@ Read by the code but not listed in Game Settings. They can only be changed in th
 
 | Key | Meaning | Default |
 | --- | --- | --- |
-| `notifydaysbeforedeletion` | See `expirenotificationdays` | 5 |
+| `notifydaysbeforedeletion` | Older name of `expirenotificationdays`; used while that one is not set | 5 |
 | `gravefightsperday` | Graveyard fights per day | 10 |
 | `hauntcost` | Read by the graveyard page but not used; haunting is set up in the `graveyard_haunt` module | 25 |
 | `newsperpage` | News entries per page | 50 |

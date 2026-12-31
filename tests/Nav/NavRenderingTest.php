@@ -49,6 +49,44 @@ final class NavRenderingTest extends TestCase
         Template::getInstance()->setTemplate([]);
     }
 
+    /**
+     * Blocking a prefix withdraws the opposite entries it overlaps; they are
+     * the array's keys, and one that is all digits is an int there.
+     */
+    public function testPrefixBlocksAndUnblocksReplaceEachOther(): void
+    {
+        Nav::unblockNav('forest.php?op=', true);
+        Nav::unblockNav('123', true);
+        Nav::blockNav('forest.php', true);
+        self::assertTrue(Nav::isBlocked('forest.php?op=search'));
+
+        Nav::unblockNav('forest.php', true);
+        self::assertFalse(Nav::isBlocked('forest.php?op=search'));
+    }
+
+    public function testUntranslatedHeadlinesAreMarkedTheWayTheyAreLookedUp(): void
+    {
+        Nav::addHeader('Raw', false, false);
+        Nav::addSubHeader('Raw sub', false);
+        Nav::addColoredSubHeader('`!Raw colour', false);
+        Nav::addSubHeader('Translated');
+
+        $nav = Nav::getInstance();
+        self::assertTrue($nav->isNoTranslate(['Raw', false]));
+        self::assertTrue($nav->isNoTranslate(['Raw sub', false]));
+        self::assertTrue($nav->isNoTranslate(['`!Raw colour`0', false]));
+        self::assertFalse($nav->isNoTranslate(['Translated', false]));
+    }
+
+    public function testASubHeaderDoesNotPassHtmlThrough(): void
+    {
+        Nav::addHeader('Section', false);
+        Nav::addSubHeader('<b>Sub</b>');
+        Nav::add('Link', 'foo.php');
+
+        self::assertStringContainsString('&lt;b&gt;Sub', Nav::buildNavs());
+    }
+
     public function testHeaderRendersWithoutColourWhenNoneAsked(): void
     {
         Nav::addHeader('Section', false);

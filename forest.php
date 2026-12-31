@@ -139,7 +139,7 @@ if ($op == "search") {
                 if (Random::eRand(1, 100) <= (int)$settings->getSetting("multichance", 25)) {
                     $multi = Random::eRand((int)$settings->getSetting('multibasemin', 2), (int)$settings->getSetting('multibasemax', 3));
                     if ($type == "slum") {
-                        $multi -= Random::eRand((int)$settings->getSetting("multislummin", 0), (int)$settings->getSetting("multibasemax", 1));
+                        $multi -= Random::eRand((int)$settings->getSetting("multislummin", 0), (int)$settings->getSetting("multislummax", 1));
                         if (Random::eRand(0, 1)) {
                             $mintargetlevel = $targetlevel - 1;
                         } else {

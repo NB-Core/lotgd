@@ -18,14 +18,14 @@ $setup_extended = array(
 {login}=login name`n
 {acctid}=account id`n
 {gameurl}=URL extracted from the site`n
-{requester_IP}=IP of the requester`n
+{requester_ip}=IP of the requester`n
 {forgottenid}=ID generated (!!! important !!!)`n
 ,note",
     "forgottenpasswordmailsubject" => "Subject to send for a forgottenpassword,text",
     "forgottenpasswordmailtext" => "Text to send for a forgottenpassword,textarea",
 
 "Replacements:`n
-{charactername}=login name`n
+{charname}=login name`n
 {server}=Your servers URL`n
 ,note
 ",

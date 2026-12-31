@@ -165,6 +165,9 @@ use Lotgd\MySQL\Database;
 $db     = require dirname(__DIR__, 3) . '/dbconnect.php';
 $prefix = $db['DB_PREFIX'] ?? '';
 
+// The migrations name their tables with Database::prefix().
+Database::setPrefix($prefix);
+
 return [
     'migrations_paths' => [
         'Lotgd\\Migrations' => dirname(__DIR__, 3) . '/migrations',
@@ -205,10 +208,7 @@ php bin/doctrine \
 
 Other commands of Doctrine Migrations work the same way, for example `migrations:status`. `--from-version=<version>` first runs `bin/legacy-upgrade`, which executes the 1.x SQL from `install/data/legacy_sql.php`.
 
-Limits of the command line:
-
-- It does not take the upgrade lock. Do not run it while page requests may be upgrading the same database.
-- It does not set the table prefix used inside the migrations (`Database::prefix()`), only the name of the metadata table. On an installation with a non-empty `DB_PREFIX`, let the game upgrade itself instead.
+The table prefix (`DB_PREFIX`) applies here as well. The command does not take the upgrade lock: do not run it while page requests may be upgrading the same database.
 
 ### The migrations
 

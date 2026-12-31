@@ -277,7 +277,19 @@ class ExpireChars
     {
         $connection = Database::getDoctrineConnection();
         $settings = Settings::getInstance();
-        $old = max(1, ((int) $settings->getSetting('expireoldacct', 45)) - ((int) $settings->getSetting('notifydaysbeforedeletion', 5)));
+        $expire = (int) $settings->getSetting('expireoldacct', 45);
+        if ($expire <= 0) {
+            // Accounts are never deleted, so there is nothing to warn about.
+            return;
+        }
+        // The form saves expirenotificationdays; the older key was only ever
+        // set by hand and stays the fallback.
+        $fallback = $settings->getSetting('notifydaysbeforedeletion', 5);
+        $notify = $settings->getSetting('expirenotificationdays', $fallback);
+        if ($notify === '') {
+            $notify = $fallback;
+        }
+        $old = max(1, $expire - (int) $notify);
 
         $threshold = date('Y-m-d H:i:s', strtotime("-$old days"));
         $result = $connection->executeQuery(
@@ -299,6 +311,7 @@ class ExpireChars
         $subject = Translator::translateInline(self::$settingsExtended->getSetting('expirationnoticesubject'));
         $message = Translator::translateInline(self::$settingsExtended->getSetting('expirationnoticetext'));
         $message = str_replace('{server}', $settings->getSetting('serverurl', 'http://nodomain.notd'), $message);
+        $message = str_replace('`n', '<br>', $message);
 
         $collector = [];
         $from = [$settings->getSetting('gameadminemail', 'postmaster@localhost') => $settings->getSetting('gameadminemail', 'postmaster@localhost')];

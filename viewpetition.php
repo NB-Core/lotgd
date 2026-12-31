@@ -417,11 +417,10 @@ if ($op == "") {
     $output->rawOutput("<span style='font-family: fixed-width'>" . nl2br($body) . "</span>");
     //position tracking
     if ($row['body'] != '') {
-        $pos = strpos($row['body'], "[abuseplayer]") + 16;
-        $endpos = strpos($row['body'], chr(10), $pos);
+        $pos = strpos($row['body'], "[abuseplayer]");
         if ($pos !== false) {
-            $search = substr($row['body'], $pos, $endpos - $pos);
-            $search = (int) $search;
+            // The number follows the marker and " = "; the cast ends at the line.
+            $search = (int) substr($row['body'], $pos + 16);
             if ($search != 0) {
                 HookHandler::hook("petition-abuse", array("acctid" => $search,"abused" => $row['author']));
             }

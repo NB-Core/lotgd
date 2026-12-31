@@ -247,7 +247,7 @@ Two hooks belong to events:
 | `pvpwarning` | `Lotgd\Pvp::warn()` | `['dokill' => bool]` | ignored | PvP immunity warning; `dokill` true means the immunity is being given up. |
 | `pvpmodifytargets` | `Lotgd\Pvp` | List of target account rows | The rows listed | Filter or mark targets. Critical. |
 | `pvpcount` | `Lotgd\Pvp` | `['count' => int, 'loc' => string]` | `handled` => true suppresses the core line | Per other location with sleeping targets. |
-| `pvpadjust` | `Lotgd\Pvp::setupTarget()` | The opponent row | The row that is fought | Change the opponent's stats. |
+| `pvpadjust` | `Lotgd\Pvp::setupTarget()` | The opponent row | The row that is fought | Change the opponent's stats. With `acctid` 0 the player fights a monster instead: no account is changed and no mail is sent; `pvpwin` and `pvploss` still fire. |
 | `pvpwin` | `Lotgd\Pvp::victory()` | `['pvpmessageadd' => string, 'handled' => bool, 'badguy' => array, 'options' => array]` | `pvpmessageadd` goes into the mail; `handled` => true | `handled` only suppresses the core news entry; gold and experience are still processed. |
 | `pvploss` | `Lotgd\Pvp::defeat()` | `['pvpmsgadd' => string, 'taunt' => string, 'handled' => bool, 'badguy' => array, 'options' => array]` | `pvpmsgadd`, `handled` | As `pvpwin`. Note the different key name for the mail text. |
 | `encounter-accepted` | `Lotgd\Encounter` | `['encounter' => array]` | ignored | A live duel or other encounter was accepted. Runs after the action committed: an exception is only logged and undoes nothing. |
@@ -360,9 +360,9 @@ Two hooks belong to events:
 | `clan-enter` | `pages/clan/applicant.php` | None | ignored | The clan lobby is shown. |
 | `clan-applymember` | `pages/clan/applicant_apply.php` | Clan row with member count | `handled` => true omits the clan | Restrict which clans can be applied to. |
 | `process-createclan` | `pages/clan/applicant_new.php` | `['ocn', 'ocs', 'clanname', 'clanshort']` | `blocked` => true with `blockmsg` refuses | Validate a new clan's names. Critical. |
-| `clan-setrank` | `pages/clan/clan_membership.php`, `Lotgd\Clan\Application` | `['setrank', 'login', 'name', 'acctid', 'clanid', 'oldrank']`; `setrank` 0 is a removal | `handled` => true | Before a rank change or admission; `handled` stops the core's rank change (for removal it is not checked). Critical. |
+| `clan-setrank` | `pages/clan/clan_membership.php`, `Lotgd\Clan\Application` | `['setrank', 'login', 'name', 'acctid', 'clanid', 'oldrank']`; `setrank` 0 is a removal | `handled` => true | Before a rank change or admission; `handled` stops the core's rank change or removal. Critical. |
 | `clan-withdraw` | `pages/clan/clan_withdraw.php` | `['clanid', 'clanrank', 'acctid']` | ignored | A player leaves a clan. |
-| `clan-delete` | `pages/clan/clan_withdraw.php` | `['clanid']` | ignored | The last member left; the clan is about to be deleted. Not fired when character deletion disbands a clan. |
+| `clan-delete` | `pages/clan/clan_withdraw.php`, `Lotgd\PlayerFunctions::charCleanup()` | `['clanid']` | ignored | The last member left; the clan is about to be deleted. Also when the last member's character is deleted. |
 | `clan-commentary` | `pages/clan/clan_default.php` | `['section' => string, 'clanid' => int]` | `section` | Change the hall's commentary section. |
 | `clanhall` | `pages/clan/clan_default.php` | None | ignored | Add to the clan hall, below the chat. |
 
@@ -467,7 +467,7 @@ belong to module configuration and preferences. `showsettings` and `addpetition`
 | `validatesettings` | `configuration.php` | Posted settings (CSRF token removed) | The values to save; `validation_error` refuses all | Only the module being configured is called, even if inactive. Critical. |
 | `validateprefs` | `pages/user/user_savemodule.php` | Posted preferences | As above | Only the edited module is called, even if inactive. Critical. |
 | `checkuserpref` | `prefs.php` | `['name' => string, 'pref' => definition, 'default' => value]` | `allow` false hides it; `pref` and `default` are used | For preferences declared as `check_`; only the owning module (if active) is called. |
-| `notifyuserprefchange` | `prefs.php` | `['name' => string, 'old' => string, 'new' => string]` | ignored | Before a changed module preference is stored. Every registered module gets it and the arguments do not name the owning module. |
+| `notifyuserprefchange` | `prefs.php` | `['module' => string, 'name' => string, 'old' => string, 'new' => string]` | ignored | Before a changed module preference is stored. Every registered module gets it; `module` names the owner of the preference. |
 
 ## Hooks Fired by Bundled Modules
 

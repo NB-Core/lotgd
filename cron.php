@@ -129,8 +129,10 @@ if (!$result) {
 
 /* Prevent execution if no value has been entered... if it is a wrong value, it will still break!*/
 if ($result) {
-    $settings->saveSetting('newdaySemaphore', gmdate('Y-m-d H:i:s'));
     if ($executionstyle & CRON_NEWDAY) {
+        // Only the reset marks the day as done: a run for the relay alone must
+        // not keep the first page view of the day from doing it.
+        $settings->saveSetting('newdaySemaphore', gmdate('Y-m-d H:i:s'));
         Newday::runOnce();
     }
     if ($executionstyle & CRON_DBCLEANUP) {

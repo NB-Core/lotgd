@@ -16,6 +16,8 @@ class Settings
 {
     private static ?self $instance = null;
     private string $tablename;
+    /** Whether this is the table of the long texts, which has shipped defaults */
+    private bool $extended;
     /** @var array|null */
     private $settings = null;
     /** Flag to prevent concurrent loading */
@@ -29,6 +31,7 @@ class Settings
     public function __construct(string $tablename = 'settings')
     {
         $this->tablename = Database::prefix($tablename);
+        $this->extended = $tablename === 'settings_extended';
         $this->settings = null;
 
         self::$instance = $this;
@@ -206,11 +209,8 @@ class Settings
 
                     return 'UTF-8';
                 }
-                if (file_exists('config/' . $this->tablename . '.php')) {
-                    require 'config/' . $this->tablename . '.php';
-                }
                 if ($default === false) {
-                    $value = $defaults[$settingname] ?? '';
+                    $value = $this->defaultText($settingname);
                 } else {
                     $value = $default;
                 }
@@ -228,7 +228,33 @@ class Settings
             return 'UTF-8';
         }
 
+        // Earlier versions stored an empty text for every default they did not
+        // find. A mail without a text helps nobody, so empty means default.
+        if ($value === '' && $default === false) {
+            $text = $this->defaultText($settingname);
+            if ($text !== '') {
+                $this->saveSetting($settingname, $text);
+
+                return $text;
+            }
+        }
+
         return $value;
+    }
+
+    /**
+     * The shipped text of an extended setting, '' if there is none.
+     */
+    private function defaultText(string|int $settingname): string
+    {
+        if (!$this->extended) {
+            return '';
+        }
+
+        $defaults = [];
+        require __DIR__ . '/Config/settings_extended.php';
+
+        return (string) ($defaults[$settingname] ?? '');
     }
 
     /**

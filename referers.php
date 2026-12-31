@@ -32,12 +32,15 @@ SuAccess::check(SU_EDIT_CONFIG);
 
 $conn = Database::getDoctrineConnection();
 $referersTable = Database::prefix('referers');
-$cutoffDate = date("Y-m-d H:i:s", strtotime("-" . $settings->getSetting('expirecontent', 180) . " days"));
-$conn->executeStatement(
-    "DELETE FROM {$referersTable} WHERE last < :cutoff",
-    ['cutoff' => $cutoffDate],
-    ['cutoff' => ParameterType::STRING]
-);
+$expireContent = (int) $settings->getSetting('expirecontent', 180);
+// 0 keeps content forever, here as everywhere else.
+if ($expireContent > 0) {
+    $conn->executeStatement(
+        "DELETE FROM {$referersTable} WHERE last < :cutoff",
+        ['cutoff' => date("Y-m-d H:i:s", strtotime("-$expireContent days"))],
+        ['cutoff' => ParameterType::STRING]
+    );
+}
 $op = Http::get('op');
 
 if ($op == "rebuild") {

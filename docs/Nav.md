@@ -62,7 +62,7 @@ Adds a navigation headline with LOTGD colour codes. The section is marked colour
 addHeader(string|array $text, bool $collapse = true, bool $translate = true): void
 ```
 
-Starts a navigation section and ends any subsection. Calling it again with the same text reuses the section (and updates `$collapse` and the headline). An array is a `sprintf` format with its arguments. The text is translated in the translator namespace that was active at the call. `$collapse = false` keeps the section always expanded. `$translate = false` currently has no effect for headlines: they are translated anyway.
+Starts a navigation section and ends any subsection. Calling it again with the same text reuses the section (and updates `$collapse` and the headline). An array is a `sprintf` format with its arguments. The text is translated in the translator namespace that was active at the call. `$collapse = false` keeps the section always expanded. `$translate = false` shows the text as it is; it then applies to every headline with that text on the page.
 
 A section is only shown if it contains at least one link or help line that is not blocked. Links added before the first headline form a section without headline.
 
@@ -72,7 +72,7 @@ A section is only shown if it contains at least one link or help line that is no
 addSubHeader(string|array $text, bool $translate = true): void
 ```
 
-Begins a subsection under the current headline. Links added afterwards belong to it until another subheader or header is set. An empty string ends the subsection. A subsection is only shown if one of its links is not blocked. `$translate = false` currently does not stop translation.
+Begins a subsection under the current headline. Links added afterwards belong to it until another subheader or header is set. An empty string ends the subsection. A subsection is only shown if one of its links is not blocked. `$translate = false` shows the text as it is.
 
 ## addColoredSubHeader
 

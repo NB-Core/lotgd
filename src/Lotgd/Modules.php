@@ -1175,7 +1175,9 @@ class Modules
         if ($affected === 0) {
             $conn->executeStatement(
                 'INSERT INTO ' . Database::prefix('module_objprefs')
-                . ' (modulename, objtype, setting, objid, value) VALUES (:module, :objtype, :setting, :objid, :value)',
+                . ' (modulename, objtype, setting, objid, value) VALUES (:module, :objtype, :setting, :objid, :value)'
+                // An unchanged value reports no affected row either.
+                . ' ON DUPLICATE KEY UPDATE value = value + VALUES(value)',
                 [
                     'module' => $module,
                     'objtype' => $objtype,
@@ -1404,7 +1406,6 @@ class Modules
                 ]
             );
         } else {
-            $module_prefs[$uid][$module][$name] = $value;
             Database::getDoctrineConnection()->executeStatement(
                 'INSERT INTO ' . Database::prefix('module_userprefs')
                 . ' (modulename,setting,userid,value) VALUES (:module,:setting,:userid,:value)',
@@ -1949,7 +1950,7 @@ class Modules
             if ($event['modulename']) {
                 $link     = 'module-' . $event['modulename'];
                 $filename = $event['modulename'] . '.php';
-                $fullpath = __DIR__ . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . 'modules' . DIRECTORY_SEPARATOR . $filename;
+                $fullpath = dirname(__DIR__, 2) . '/modules/' . $filename;
                 $exists   = (int) file_exists($fullpath);
             }
             $rlink = "$script?eventhandler=$link";

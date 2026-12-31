@@ -135,7 +135,7 @@ The types are rendered by `Lotgd\Forms`.
 | `textarearesizeable`, `rawtextarearesizeable` | columns | Text area with size buttons; the raw variant keeps `` `n `` as typed. |
 | `range`, `floatrange` | minimum, maximum, step (default 1) | List of numbers. |
 | `enum`, `enumpretrans` | value, label, value, label, ... | Drop-down list. |
-| `radio`, `radiopretrans` | value, label, ... | Radio buttons. A value `0` ends the list, so do not use it. |
+| `radio`, `radiopretrans` | value, label, ... | Radio buttons. An empty value ends the list. |
 | `checklist`, `checkpretrans` | value, label, ... | Checkboxes; the value must be an array. |
 | `bitfield`, `bitfieldpretrans` | editable bits (mask), bit, label, ... | One checkbox per bit of an integer. |
 | `datelength` | | List of durations from "1 hour" to "1 year". |
@@ -154,8 +154,7 @@ the split definition and prints the input.
 The pages that save settings and preferences process only the fields the
 browser sends, and handle single values only:
 
-- an unchecked `checkbox` sends nothing, so it cannot be switched off there.
-  Use `bool`;
+- an unchecked `checkbox` is sent as `0`;
 - `checklist` and `bitfield` send arrays, which the settings page and the user
   editor skip and the player's preferences page cannot save reliably. Use them
   in your own forms only.

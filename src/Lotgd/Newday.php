@@ -112,19 +112,22 @@ class Newday
             );
         }
 
-        $timestamp = self::calculateExpirationTimestamp($settings->getSetting('oldmail', 14) . ' days');
-        $affectedRows = $connection->executeStatement(
-            'DELETE FROM ' . Database::prefix('mail') . ' WHERE sent < :timestamp',
-            ['timestamp' => $timestamp],
-            ['timestamp' => ParameterType::STRING]
-        );
-        GameLog::log(
-            'Deleted ' . $affectedRows . ' records from ' . Database::prefix('mail') . " older than $timestamp.",
-            GameLog::CATEGORY_MAINTENANCE,
-            false,
-            $session['user']['acctid'] ?? 0
-        );
-        DataCache::getInstance()->massinvalidate('mail');
+        // 0 keeps mail forever, like expirecontent.
+        if ((int) $settings->getSetting('oldmail', 14) > 0) {
+            $timestamp = self::calculateExpirationTimestamp($settings->getSetting('oldmail', 14) . ' days');
+            $affectedRows = $connection->executeStatement(
+                'DELETE FROM ' . Database::prefix('mail') . ' WHERE sent < :timestamp',
+                ['timestamp' => $timestamp],
+                ['timestamp' => ParameterType::STRING]
+            );
+            GameLog::log(
+                'Deleted ' . $affectedRows . ' records from ' . Database::prefix('mail') . " older than $timestamp.",
+                GameLog::CATEGORY_MAINTENANCE,
+                false,
+                $session['user']['acctid'] ?? 0
+            );
+            DataCache::getInstance()->massinvalidate('mail');
+        }
 
         if ((int) $settings->getSetting('expirecontent', 180) > 0) {
             $timestamp = self::calculateExpirationTimestamp($settings->getSetting('expirecontent', 180) . ' days');

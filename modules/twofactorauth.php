@@ -7,6 +7,7 @@ require_once __DIR__ . '/TwoFactorAuth/TwoFactorAuthService.php';
 use Lotgd\Http;
 use Lotgd\Security\PasskeyCredentialRepository;
 use Lotgd\Security\PasskeyService;
+use Lotgd\Mail;
 use Lotgd\Nav;
 use Lotgd\Nav\VillageNav;
 use Lotgd\Output;
@@ -30,7 +31,7 @@ function twofactorauth_getmoduleinfo(): array
 
     return [
         'name' => 'Two Factor Auth',
-        'version' => '1.0.2',
+        'version' => '1.0.3',
         'author' => 'Oliver Brendei',
         'category' => 'Security',
         'download' => 'core_module',
@@ -134,7 +135,9 @@ function twofactorauth_challenge_request_open(?bool $open = null): bool
  */
 function twofactorauth_note_challenge_request(): void
 {
-    $steps = ['challenge', 'verify', 'resume', 'begin_passkey_auth', 'verify_passkey'];
+    // confirm_disable: the link comes from the player's mail, so no page can
+    // have offered it. Its handler checks the signed one-time token.
+    $steps = ['challenge', 'verify', 'resume', 'begin_passkey_auth', 'verify_passkey', 'confirm_disable'];
 
     twofactorauth_challenge_request_open(
         (string) Http::get('module') === 'twofactorauth'
@@ -228,8 +231,11 @@ function twofactorauth_dohook(string $hookname, array $args): array
                 break;
             }
 
-            $confirmUri = (string) get_module_pref('disable_token_uri');
-            $allowed = TwoFactorAuthService::buildAllowedChallengeNavs($confirmUri !== '' ? $confirmUri : null);
+            // Any recovery link may reach its handler, which checks the token; the
+            // link must also work after the player had to log in again.
+            $allowed = TwoFactorAuthService::buildAllowedChallengeNavs(
+                'runmodule.php?module=twofactorauth&op=confirm_disable'
+            );
 
             $requestUri = (string) ($_SERVER['REQUEST_URI'] ?? '');
             if ($requestUri !== '' && str_starts_with($requestUri, '/')) {
@@ -811,24 +817,66 @@ function twofactorauth_handle_disable_via_email(Output $output): void
         return;
     }
 
-    $expires = time() + ((int) get_module_setting('disable_link_ttl_minutes') * 60);
+    $lifetime = max(1, (int) get_module_setting('disable_link_ttl_minutes')) * 60;
+    // One mail per minute: the link can be requested as often as the page is opened.
+    $lastSent = (int) get_module_pref('disable_token_expires') - $lifetime;
+    if ((string) get_module_pref('disable_token_hash') !== '' && $lastSent > time() - 60) {
+        $output->output('A recovery link was sent a moment ago. Please check your email, or wait a minute and try again.`n');
+        Nav::add('Back to the challenge', 'runmodule.php?module=twofactorauth&op=challenge');
+
+        return;
+    }
+
+    $expires = time() + $lifetime;
     $token = TwoFactorAuthService::signDisableToken($acctId, $email, $expires, twofactorauth_current_signing_key());
     $confirmUri = 'runmodule.php?module=twofactorauth&op=confirm_disable&token=' . rawurlencode($token);
 
-    set_module_pref('disable_token_hash', hash('sha256', $token));
-    set_module_pref('disable_token_expires', $expires);
-    set_module_pref('disable_token_uri', $confirmUri);
-
-    $subject = translate_inline('Two-factor disable request');
+    $settings = Settings::getInstance();
     $body = sprintf(
-        "%s\n\n%s\n%s",
+        "%s\n\n%s\n%s\n\n%s",
         translate_inline('A request was made to disable two-factor authentication for your account.'),
-        translate_inline('Use this one-time link before it expires:'),
-        $confirmUri
+        translate_inline('Log in with your password, then open this one-time link in the same browser before it expires:'),
+        rtrim((string) $settings->getSetting('serverurl', 'https://lotgd.com'), '/') . '/' . $confirmUri,
+        translate_inline('If you did not request this, somebody knows your password: change it.')
     );
 
-    systemmail($acctId, $subject, $body);
-    $output->output('A recovery link has been sent to your account email.`n');
+    // Straight to the address, whatever the player's mail preferences say: the
+    // in-game mail cannot be opened while the challenge is pending.
+    $adminEmail = (string) $settings->getSetting('gameadminemail', 'postmaster@localhost');
+    $sent = twofactorauth_send_recovery_mail(
+        [$email => (string) ($session['user']['login'] ?? $email)],
+        $body,
+        translate_inline('Two-factor disable request'),
+        [$adminEmail => $adminEmail]
+    );
+
+    Nav::add('Back to the challenge', 'runmodule.php?module=twofactorauth&op=challenge');
+    if (!$sent) {
+        $output->output('The recovery link could not be sent. Please contact the staff.`n');
+
+        return;
+    }
+
+    set_module_pref('disable_token_hash', hash('sha256', $token));
+    set_module_pref('disable_token_expires', $expires);
+
+    $output->output('A recovery link has been sent to your account email. Open it in this browser.`n');
+}
+
+/**
+ * Send the recovery mail; tests replace the transport.
+ *
+ * @param array<string,string> $to   Address => name
+ * @param array<string,string> $from Address => name
+ */
+function twofactorauth_send_recovery_mail(array $to, string $body, string $subject, array $from): bool
+{
+    $transport = $GLOBALS['twofactorauth_test_mail_transport'] ?? null;
+    if (is_callable($transport)) {
+        return (bool) $transport($to, $body, $subject, $from);
+    }
+
+    return Mail::send($to, $body, $subject, $from, false, 'text/plain') === true;
 }
 
 /**
@@ -859,6 +907,14 @@ function twofactorauth_handle_disable_confirmation(Output $output): void
     set_module_pref('disable_token_hash', '');
     set_module_pref('disable_token_expires', 0);
     set_module_pref('disable_token_uri', '');
+
+    // A remaining passkey would bring the challenge back at the next login.
+    $acctId = (int) $session['user']['acctid'];
+    $passkeys = twofactorauth_passkey_repository();
+    foreach ($passkeys->listForAccount($acctId) as $passkey) {
+        $passkeys->deleteForAccount($acctId, (string) $passkey['credential_id']);
+    }
+    set_module_pref('passkeys_enabled', 0);
 
     twofactorauth_clear_pending_state();
 

@@ -92,7 +92,7 @@ There is no button to turn TOTP off or to replace the secret. That takes the rec
 
 ### Other requests while the challenge is open
 
-While the challenge waits, every other page request (the Message of the Day, mail, a second tab) is redirected to it, and that redirect replaces the stored links. The steps `challenge`, `verify`, `resume`, `begin_passkey_auth` and `verify_passkey` therefore skip the allowed-nav check (`override_forced_nav`) from the password until `op=resume` has taken the player back, and only then. `everyhit` decides it per request (`twofactorauth_note_challenge_request()`). Without an open challenge they are checked like any page. A challenge that was already passed leads to `op=resume`; one with nothing pending shows the way back to the village.
+While the challenge waits, every other page request (the Message of the Day, mail, a second tab) is redirected to it, and that redirect replaces the stored links. The steps `challenge`, `verify`, `resume`, `begin_passkey_auth`, `verify_passkey` and `confirm_disable` therefore skip the allowed-nav check (`override_forced_nav`) from the password until `op=resume` has taken the player back, and only then. `everyhit` decides it per request (`twofactorauth_note_challenge_request()`). Without an open challenge they are checked like any page. A challenge that was already passed leads to `op=resume`; one with nothing pending shows the way back to the village.
 
 ### Why session staging exists before `everyhit`
 
@@ -110,17 +110,15 @@ While the challenge waits, every other page request (the Message of the Day, mai
 ## Recovery flow (disable via email)
 
 1. On the challenge page, choose **Disable via email**.
-2. The module creates a signed, time-limited link and sends it as a system message from the game. It reaches the
-   player's e-mail only if the account has a valid address and both preferences *Send email when you get new Ye
-   Olde Mail?* and *Send email for system generated messages?* are on. Otherwise it is only in the in-game mail,
-   which cannot be opened while the challenge is pending. The link is relative
-   (`runmodule.php?module=twofactorauth&op=confirm_disable&token=...`), without the server address.
-3. Opening the link, in the session that is at the challenge, is meant to turn TOTP off and clear the secret,
-   after which the player logs in again with the password. It does not remove passkeys.
+2. The module creates a signed, time-limited one-time link and sends it to the account's e-mail address,
+   whatever the player's mail preferences say. The link starts with the game setting `serverurl`, so that setting
+   has to be the address players use. A second request within a minute sends nothing.
+3. The player opens the link in the browser that is logged in and waiting at the challenge. After a logout the
+   password comes first, then the link; it stays valid until it is used or expires (`disable_link_ttl_minutes`).
+4. The link turns TOTP off, clears the secret, removes all passkeys and ends the challenge and its lockout.
 
-**Current limitation:** the challenge page does not add the confirmation address to the allowed links, and
-`confirm_disable` does not bypass that check, so opening the link does not turn 2FA off: the player lands on the challenge page again. Do not rely on
-e-mail recovery; use the admin rescue below.
+The link alone is not enough: without the password it leads to the login page. If the mail cannot be sent, the
+page says so and nothing changes; see [game mail settings](../../docs/Settings.md) and the admin rescue below.
 
 ## Admin rescue of a locked-out player
 
@@ -153,7 +151,8 @@ Per account, in `module_userprefs`:
 | `last_used_timestep` | last accepted period, against reuse of a code |
 | `pending_challenge`, `pending_since` | a login waits for the second factor, since when |
 | `failed_attempts`, `locked_until` | see [Lockout](#lockout) |
-| `disable_token_hash`, `disable_token_expires`, `disable_token_uri` | the open recovery link (SHA-256 of the token, expiry, address) |
+| `disable_token_hash`, `disable_token_expires` | the open recovery link (SHA-256 of the token, expiry) |
+| `disable_token_uri` | unused since 1.0.3 |
 | `resume_restorepage`, `resume_allowednavs_json` | where to return after the challenge |
 | `backup_codes_hash` | unused; there are no backup codes |
 
@@ -244,7 +243,7 @@ Why direct `runmodule.php` fetch is problematic in this context:
 ### Recovery and fallback
 
 - TOTP remains available next to passkeys.
-- A player who loses every second factor needs the [admin rescue](#admin-rescue-of-a-locked-out-player); the recovery link turns off TOTP only, see its limitation above.
+- A player who loses every second factor needs the [admin rescue](#admin-rescue-of-a-locked-out-player) if they can no longer read the mail of their account either.
 - Passwordless login is not offered.
 
 ### Challenge polling behaviour and failure modes
