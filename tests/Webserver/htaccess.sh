@@ -63,6 +63,8 @@ dbconnect.php.bak
 .git/refs/heads/master
 modules/example/.git/config
 .git/hooks/script.js
+modules/example/.well-known/config
+.well-known/.git/config
 config/async.settings.php.dist
 logs/bootstrap.log
 vendor/autoload.php
