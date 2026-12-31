@@ -13,6 +13,7 @@ use Lotgd\Translator;
 use Lotgd\Settings;
 use Lotgd\Random;
 use Lotgd\Sanitize;
+use Lotgd\Security\Escape;
 use Doctrine\DBAL\ParameterType;
 
 // translator ready
@@ -257,11 +258,11 @@ if ($op == "list") {
             $output->rawOutput("<tr><td width='30%'>");
             $output->output("Namespace: %s", $row['namespace']);
             $output->rawOutput("</td><td></td></tr>");
-            $output->rawOutput("<tr><td width='30%'><textarea cols='35' rows='4' name='intext'>" . htmlentities((string) $row['intext'], ENT_QUOTES | ENT_SUBSTITUTE, $settings->getSetting('charset', 'UTF-8')) . "</textarea></td>");
+            $output->rawOutput("<tr><td width='30%'><textarea cols='35' rows='4' name='intext'>" . Escape::html((string) $row['intext']) . "</textarea></td>");
             $output->rawOutput("<td width='30%'><textarea cols='25' rows='4' name='outtext'></textarea></td></tr></table>");
             $output->rawOutput("<input type='hidden' name='id' value='{$row['id']}'>");
-            $output->rawOutput("<input type='hidden' name='language' value='" . htmlentities((string) $row['language'], ENT_QUOTES | ENT_SUBSTITUTE, $settings->getSetting('charset', 'UTF-8')) . "'>");
-            $output->rawOutput("<input type='hidden' name='namespace' value='" . htmlentities((string) $row['namespace'], ENT_QUOTES | ENT_SUBSTITUTE, $settings->getSetting('charset', 'UTF-8')) . "'>");
+            $output->rawOutput("<input type='hidden' name='language' value='" . Escape::html((string) $row['language']) . "'>");
+            $output->rawOutput("<input type='hidden' name='namespace' value='" . Escape::html((string) $row['namespace']) . "'>");
             $output->rawOutput("<input type='submit' value='$submit' class='button'>");
             $output->rawOutput("</form>");
             $output->rawOutput("<form action='untranslated.php' method='post'>" . Forms::csrfField());
