@@ -665,6 +665,39 @@ namespace Lotgd\Tests\Security {
             self::assertSame(0, $GLOBALS['twofactorauth_test_prefs']['pending_challenge']);
         }
 
+        public function testAPasskeyOnlyAccountCannotPassWithAToken(): void
+        {
+            $GLOBALS['twofactorauth_test_prefs']['enabled'] = 0;
+            $GLOBALS['twofactorauth_test_prefs']['pending_challenge'] = 1;
+            $GLOBALS['twofactorauth_test_prefs']['secret_encrypted'] = '';
+            $_POST['token'] = '000000';
+
+            twofactorauth_handle_challenge_verification(Output::getInstance());
+
+            self::assertSame(1, $GLOBALS['twofactorauth_test_prefs']['pending_challenge']);
+            self::assertSame(1, $GLOBALS['twofactorauth_test_prefs']['failed_attempts']);
+        }
+
+        public function testLogoutAndANewLoginKeepTheLockout(): void
+        {
+            global $session;
+
+            $lockedUntil = time() + 60;
+            $GLOBALS['twofactorauth_test_prefs']['pending_challenge'] = 1;
+            $GLOBALS['twofactorauth_test_prefs']['failed_attempts'] = 5;
+            $GLOBALS['twofactorauth_test_prefs']['locked_until'] = $lockedUntil;
+
+            twofactorauth_dohook('player-logout', []);
+            self::assertSame(0, $GLOBALS['twofactorauth_test_prefs']['pending_challenge']);
+
+            $session['twofactorauth_pending'] = true;
+            twofactorauth_dohook('everyhit', []);
+
+            self::assertSame(1, $GLOBALS['twofactorauth_test_prefs']['pending_challenge']);
+            self::assertSame(5, $GLOBALS['twofactorauth_test_prefs']['failed_attempts']);
+            self::assertSame($lockedUntil, $GLOBALS['twofactorauth_test_prefs']['locked_until']);
+        }
+
         public function testLogoutForgetsThePageToReturnTo(): void
         {
             $GLOBALS['twofactorauth_test_prefs']['resume_restorepage'] = 'forest.php?op=fight';

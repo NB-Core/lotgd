@@ -195,7 +195,8 @@ if ($op == "list") {
         $intext = Http::post('intext');
         $outtext = Http::post('outtext');
         $namespace = Http::post('namespace');
-        $language = Http::post('language');
+        // The form always shows the translator's own language, which was checked above.
+        $language = $session['user']['prefs']['language'];
         if ($outtext <> "") {
             $login = $session['user']['login'];
             $connection->executeStatement(
@@ -256,11 +257,11 @@ if ($op == "list") {
             $output->rawOutput("<tr><td width='30%'>");
             $output->output("Namespace: %s", $row['namespace']);
             $output->rawOutput("</td><td></td></tr>");
-            $output->rawOutput("<tr><td width='30%'><textarea cols='35' rows='4' name='intext'>" . $row['intext'] . "</textarea></td>");
+            $output->rawOutput("<tr><td width='30%'><textarea cols='35' rows='4' name='intext'>" . htmlentities((string) $row['intext'], ENT_QUOTES | ENT_SUBSTITUTE, $settings->getSetting('charset', 'UTF-8')) . "</textarea></td>");
             $output->rawOutput("<td width='30%'><textarea cols='25' rows='4' name='outtext'></textarea></td></tr></table>");
             $output->rawOutput("<input type='hidden' name='id' value='{$row['id']}'>");
-            $output->rawOutput("<input type='hidden' name='language' value='{$row['language']}'>");
-            $output->rawOutput("<input type='hidden' name='namespace' value='{$row['namespace']}'>");
+            $output->rawOutput("<input type='hidden' name='language' value='" . htmlentities((string) $row['language'], ENT_QUOTES | ENT_SUBSTITUTE, $settings->getSetting('charset', 'UTF-8')) . "'>");
+            $output->rawOutput("<input type='hidden' name='namespace' value='" . htmlentities((string) $row['namespace'], ENT_QUOTES | ENT_SUBSTITUTE, $settings->getSetting('charset', 'UTF-8')) . "'>");
             $output->rawOutput("<input type='submit' value='$submit' class='button'>");
             $output->rawOutput("</form>");
             $output->rawOutput("<form action='untranslated.php' method='post'>" . Forms::csrfField());

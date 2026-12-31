@@ -35,6 +35,20 @@ class TwoFactorAuthServiceTest extends TestCase
         $this->assertFalse($result['valid']);
     }
 
+    /**
+     * An account with only passkeys has no secret, and one that cannot be read
+     * comes back empty: no code may pass then, whatever it is.
+     */
+    public function testNoTokenIsAcceptedWithoutASecret(): void
+    {
+        foreach (['', '===', '---'] as $secret) {
+            $result = \TwoFactorAuthService::verifyTotp($secret, '000000', 6, 30, 1, 0, 1_700_000_000);
+
+            self::assertFalse($result['valid'], var_export($secret, true));
+            self::assertSame('no_secret', $result['reason']);
+        }
+    }
+
     public function testReplayTokenIsRejectedUsingLastUsedStep(): void
     {
         $secret = \TwoFactorAuthService::generateSecret();

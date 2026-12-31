@@ -14,6 +14,15 @@ Everything below covers the path from 1.3.2 through the 2.0 release candidates a
 
 - A module that throws in a hook or an event no longer takes the page down. It is left out, its half-done changes to the page and the player are taken back, and players see one line naming the module; a megauser sees the full error in the page. The error is logged and mailed (`notify_on_error`) as before. Hooks that guard something (`Lotgd\Modules\FailureGuard::CRITICAL_HOOKS`: login, two-factor, mutes, …) and errors inside a database transaction still end the page. See [docs/Hooks.md](docs/Hooks.md#when-a-module-throws).
 
+### Security
+
+- Two-factor login: an account without a stored token secret (passkeys only, or a secret that can no longer be read) accepts no token any more. It is asked for its passkey.
+- Two-factor login: the lockout after too many wrong attempts survives a logout and a new password login. Only a successful check, or turning two-factor authentication off, clears it. `twofactorauth` is version 1.0.2.
+- `runmodule.php?admin=1` loads an inactive module only for accounts with Grotto access. For everyone else a module that is switched off stays off.
+- Files inside dot directories (`.git/config`) are denied by the shipped `.htaccess` and the Docker virtual host; so far only file names starting with a dot were. `/.well-known` stays reachable. Installations with their own Apache configuration should copy the rule.
+- *Untranslated Texts* escapes the stored text in its form, and saves only for the language the translator may edit.
+- The game log no longer contains the SMTP password when it is changed. Entries written before the update keep it: change the password if others can read the log.
+
 ### Fixed
 
 - Two-factor login could end in a loop: when the browser requested another page while the challenge was open (the Message of the Day, mail, a second tab), a passkey led to "your navigation is broken", from there back to the challenge, and that page offered only the logout. A token was refused once. The challenge's own steps now work whatever else the browser requested, and a challenge already passed takes the player on.

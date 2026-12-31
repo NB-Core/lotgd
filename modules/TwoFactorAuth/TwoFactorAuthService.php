@@ -121,6 +121,12 @@ class TwoFactorAuthService
             return ['valid' => false, 'timestep' => -1, 'reason' => 'format'];
         }
 
+        // No usable secret (an account with only passkeys, or a secret that cannot
+        // be read): there is no code to compare with, so none may be accepted.
+        if (self::base32Decode($secret) === '') {
+            return ['valid' => false, 'timestep' => -1, 'reason' => 'no_secret'];
+        }
+
         $currentStep = intdiv($now, $period);
         for ($offset = -$window; $offset <= $window; $offset++) {
             $step = $currentStep + $offset;
