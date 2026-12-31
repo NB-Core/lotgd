@@ -88,8 +88,8 @@ Options -Indexes
 #   location ~ ^/(lib|modules|pages|async/common)/.*\.php$ { return 403; }
 #   location = /cron.php { return 403; }
 #   location ~ /datacache-[^/]*$ { return 403; }
-#   # Keep /.well-known reachable so ACME HTTP-01 challenges still work.
-#   location ~ /\.(?!well-known) { return 403; }
+#   # Only /.well-known at the top stays reachable so ACME HTTP-01 challenges work.
+#   location ~ ^/\.(?!well-known(/|$))|^/.+/\. { return 403; }
 #   location ~ \.(bak|dist|htm|ini|lock|log|md|neon|sh|sql|twig|ya?ml)$ { return 403; }
 #   location ~ ^/(composer\.json|Dockerfile|phpunit\.xml|phpcs\.xml)$ { return 403; }
 # ----------------------------------------------------------------------
