@@ -42,6 +42,22 @@ So a stream that is refused or buffered costs speed, not function. A server
 with too few PHP workers is different: streams are not refused there, they
 wait, and the pages wait with them (see *Workers* below and *Measured*).
 
+## Settings
+
+| Setting (*Game Settings*) | Default | Range | What it does |
+| --- | --- | --- | --- |
+| `realtime_enabled` | off | | Turns realtime on. Needs partial rendering and InnoDB outbox tables. |
+| `realtime_transport` | `poll` | `poll`, `sse` | How pages receive events. |
+| `realtime_poll_seconds` | 10 | 5–120 | Pause between two polls. |
+| `realtime_stream_seconds` | 50 | 20–80 | How long one stream stays open before the browser reconnects. |
+| `realtime_stream_max` | 0 | 0 = no limit | Most streams open at once. |
+| `realtime_retention_hours` | 24 | 1–168 | How long relayed events are kept. |
+
+`ajax_rate_limit_seconds` (`config/async.settings.php`, default 1.0) also
+limits how often a player may poll or open a stream. Events are relayed right
+after each change; run `cron.php` with bit 16 to relay what an interrupted
+request left behind.
+
 ## What every host needs
 
 - **Workers.** One PHP worker per open stream, held for up to
@@ -311,10 +327,17 @@ In the browser's developer tools, open *Network* and filter on `stream.php`:
 | One request of type `eventsource`, pending; `: ping` every 15 s; an event within a second of new mail | It works |
 | Pending, but nothing arrives until it closes (after ~50 s), then everything at once | A layer buffers: `flushpackets`, `fastcgi_buffering`/`proxy_buffering`, or compression |
 | 404 | The setting is `poll`, realtime is off, or the player has no partial rendering |
-| 401 or 403 | Not logged in, or the page's token is from an older session: reload |
-| 429 | A rate limit matches the request |
+| 401 | Not logged in |
+| 403 | `csrf_invalid`: the page's token is from an older session, reload. `cross_site`: the request came from another site |
+| 405 | Not a GET request |
+| 429 | A second stream within `ajax_rate_limit_seconds`, or a rate limit of a proxy matches the request |
+| 503 with `Retry-After: 60` | `realtime_stream_max` streams are open; this page polls |
 | `event: replaced`, then polling | A second tab of the same player took the stream (one stream per player, by design) |
+| `event: end` | The player logged out, was banned or timed out, or the setting was turned off |
 | The stream ends early with 502/504 | A timeout below the stream's lifetime |
+
+A refusal carries a JSON body, `{"status":"error","error":"…"}`, naming the
+reason.
 
 From a shell, with the session cookie and the `csrf` value from the page's
 `<meta name="lotgd-async">`:

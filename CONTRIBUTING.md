@@ -32,6 +32,17 @@ Before opening (or updating) a PR, verify each item:
 - [ ] Minimal, focused diff (no unrelated refactors)
 - [ ] Updated `UPGRADING.md` and/or `docs/Deprecations.md` for behaviour changes
 
+### What CI checks
+
+`.github/workflows/ci.yml` runs on every push and pull request:
+
+- `composer static`, `php -l` on all PHP files and `composer test`, once in the default and once in random order, on PHP 8.3 and 8.4.
+- That `vendor/` matches `composer.lock` and holds no development packages, and that `src/Lotgd/Upgrade/shipped-files.txt` names the version in `common.php`.
+- That changed lines add no SQL value interpolation (`composer qa:sql-interpolation` checks the whole tree).
+- The `.htaccess` rules against a real Apache, and a build and smoke test of the Docker image.
+
+`composer lint` is not part of CI.
+
 ## Setup & Tooling
 
 - Start with the [Getting Started instructions](README.md#getting-started) to install the development tools (`composer tools:install`) and configure the game locally.
@@ -39,6 +50,8 @@ Before opening (or updating) a PR, verify each item:
 - Use the lint helpers before pushing:
   - `composer lint` to check formatting and coding standards.
   - `composer lint:fix` to automatically fix fixable style issues.
+- In a container running as root, install the tools with `composer install --working-dir=tools` and set `COMPOSER_ALLOW_SUPERUSER=1` for the other commands.
+- Add development packages to `tools/composer.json`, not to the root `composer.json`.
 
 Once your environment is ready, repeat the automated checks listed above before opening a pull request.
 

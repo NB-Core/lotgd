@@ -22,6 +22,71 @@ replaced with their values in both sections.
 A partial answer replaces the *inner HTML* of marked elements. Every region therefore needs an element of its
 own that holds its placeholder and nothing else.
 
+Popups (mail, petition, message of the day and the like) are the `popuphead` section, the content, then the
+`popupfoot` section.
+
+## Sections
+
+The text before the first marker is a section only if it happens to contain `-->`; keep the file starting with a
+marker. Each section runs through the module hook `template-<section>` (argument and result: `content`) when the
+template is loaded. A missing section other than `header`, `footer`, `popuphead` and `popupfoot` renders as
+nothing.
+
+| Section | Used for | Placeholders of its own |
+|---|---|---|
+| `header`, `footer` | every normal page | see below |
+| `popuphead`, `popupfoot` | popup pages | see below |
+| `statstart`, `statend` | opening and closing the stat table | none |
+| `stathead` | heading of a stat group | `{title}` |
+| `statrow` | one stat | `{title}`, `{value}` |
+| `statbuff` | a full-width entry with heading, used for the buff list | `{title}`, `{value}` |
+| `navhead` | navigation headline | `{title}` |
+| `navheadsub` | navigation sub-headline | `{title}` |
+| `navhelp` | help text in the navigation | `{text}` |
+| `navitem` | one navigation link | `{link}`, `{text}`, `{accesskey}`, `{popup}` |
+| `petitioncount` | petition figures for staff, inside `{petitiondisplay}` | `{petitioncount}` |
+| `login` | the login form on the home page | `{username}`, `{password}`, `{button}` (labels), `{message}` |
+| `loginfull` | shown instead of `login` when the server is full | none |
+| `adwrapper` | frame for an ad; the core never renders it, a module may (`templatereplace('adwrapper', ['content' => ...])`) | `{content}` |
+| `config` | feature flags, never printed | none |
+
+`{accesskey}` is empty or a complete `accesskey="x"` attribute with spaces around it. `{popup}` is empty or
+`target='_blank'` with an `onClick` handler.
+
+`login` supplies the fields only: the game wraps it in `<form action='login.php' method='POST'>`. The fields must
+be named `name` and `password`, plus a submit button.
+
+## Placeholders of the page sections
+
+| Placeholder | Content | Where it can go |
+|---|---|---|
+| `{title}` | page title, colour codes removed, not escaped | `header`, `popuphead` |
+| `{lang}`, `{meta_description}` | language code and the `meta_description` setting, escaped | `header`, `popuphead` |
+| `{headscript_pre}` | favicon and canonical links (popups: canonical link only), the `headscript_pre` hook, early vendor assets | `header`, `popuphead`, inside `<head>` |
+| `{headscript_mid}` | vendor assets, extra head markup and `<meta>` tags, the `headscript_mid` hook | `header`, `popuphead`, inside `<head>` |
+| `{headscript}` | inline script block, usually empty | `header`, `popuphead` |
+| `{script}` | access-key script (empty in popups and for the partial client) | `header`, `popuphead` |
+| `{nav}` | navigation | `header`, `footer` |
+| `{stats}` | character stats; the list of online players when nobody is logged in | `header`, `footer` |
+| `{motd}`, `{mail}`, `{petition}` | links to the message of the day, mail and petitions (`{mail}` is empty when logged out) | `header`, `footer` |
+| `{petitiondisplay}` | petition figures and links for staff | `header`, `footer` |
+| `{grants}` | one-time links offered by other players | `header`, `footer` |
+| `{paypal}` | donation buttons; without this placeholder they are printed right after `{stats}` | `header`, `footer` |
+| `{paypal_below}` | output of the `paypal-below` hook; without this placeholder it is appended to the donation buttons | `header`, `footer` |
+| `{copyright}` | the game's copyright and licence notice. It must be shown | `footer`, `popupfoot` |
+| `{source}` | "View PHP Source" link | `header`, `footer` |
+| `{version}` | "Version: ..." | `header`, `footer` |
+| `{pagegen}` | page generation time and query count | `header`, `footer` |
+| `{navad}`, `{verticalad}`, `{bodyad}`, `{headerad}` | ad slots; only module footer hooks fill them | `header`, `footer` |
+
+A module's `footer-<script>`, `everyfooter` or (popups) `footer-popup` hook can fill any placeholder by adding
+strings to the array entry of the same name.
+
+Pitfalls:
+- Placeholders nobody filled are removed from `footer` and `popupfoot`. Every `{...}` without spaces, tabs or
+  line breaks counts as a placeholder there, so this also eats `{}` in an inline script or style.
+- In `header` and `popuphead` only the four ad placeholders are removed; a misspelled placeholder stays visible.
+
 ## Step by step
 
 ### 1. Declare the features
@@ -110,8 +175,29 @@ The dialog falls back to a dark scheme. Set its colours in your stylesheet:
 ## Keep these
 
 - `{headscript_pre}{headscript_mid}` and `{headscript}{script}` in `<head>`: they load the partial client and its
-  `<meta>` tags.
+  `<meta>` tags, and the access keys.
+- `templates/common/colors.css`: it defines the classes the game's colour codes turn into (the bundled templates
+  also load `templates/common/sidebar.css`).
 - No `<script>` inside a region. A page whose regions contain a script is always loaded whole.
+
+## Build a new template
+
+1. Copy a bundled template, for example `templates/yarbrough.htm` with its `yarbrough.css`, to a new name. Use
+   letters, digits, `_` and `-` only: other names cannot be selected.
+2. Keep your images in `templates/<name>/` and refer to them by paths relative to the game root
+   (`templates/<name>/logo.gif`).
+3. Change the sections, then check the regions as below.
+
+Every `*.htm` file in `templates/` is offered automatically. The file is read on each request; nothing is cached.
+
+## Which template a player gets
+
+1. The `template` cookie (set when the player picks a skin in the preferences or on the home page; the home page
+   selector is shown when the setting `homeskinselect` is on). Legacy values read `legacy:<file>.htm`.
+2. Otherwise the setting `defaultskin`.
+3. Otherwise the constant `DEFAULT_TEMPLATE` (`twig:aurora`).
+
+A choice whose file or directory no longer exists falls through to the next one.
 
 ## Check it
 

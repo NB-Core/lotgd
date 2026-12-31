@@ -6,9 +6,9 @@ the default Compose file is production-oriented, while
 The image uses PHP 8.4 with Apache, OPcache, optimized production Composer
 dependencies, and MySQL 8.4.
 
-Both containers drop every default capability, run with `no-new-privileges`,
-publish only on loopback, and serve a document root that is read-only to the web
-user. Start with [Initial configuration](#initial-configuration) for a new
+Both containers drop every default capability and run with `no-new-privileges`.
+Only the web service publishes a port, on loopback, and it serves a document
+root that is read-only to the web user; the database publishes none. Start with [Initial configuration](#initial-configuration) for a new
 deployment, and see [Prebuilt image](#prebuilt-image) to pull the image
 instead of building it; if you are auditing an existing one, the two sections worth reading
 first are [Status as of 2026-09](#status-as-of-2026-09) (how current the pinned
@@ -261,6 +261,76 @@ and is public like the repository, so pulling needs no login. If a pull ever
 asks for credentials, check the package's visibility under the owner's
 **Packages → lotgd → Package settings**.
 
+## Services, ports and volumes
+
+| Service | Image | Ports | Volumes | Networks | Health check |
+| --- | --- | --- | --- | --- | --- |
+| `web` | `${LOTGD_WEB_IMAGE:-lotgd-web:local}`, built from `Dockerfile` | container `80`, published as `127.0.0.1:${LOTGD_HTTP_PORT:-8080}` | `lotgd_cache` (`/var/cache/lotgd`), `lotgd_state` (`/var/lib/lotgd`); `tmpfs` on `/tmp`, `/run/apache2`, `/var/lock/apache2` | `web-proxy`, `database` | `curl` of `/_health/ready` every 15 s, timeout 3 s, 4 retries, 60 s start period |
+| `db` | `mysql:8.4` (pinned by digest) | none published | `db_data` (`/var/lib/mysql`) | `database` | `mysqladmin ping` every 10 s, timeout 5 s, 10 retries, 30 s start period |
+
+Both services restart `unless-stopped`, and `web` starts only once `db` is
+healthy. The Compose file defines no profiles. The other files are overrides
+that you add with `-f`: `docker-compose.dev.yml`
+([Development](#development), adds the volume `lotgd_vendor`) and
+`docker-compose.limits.yml`
+([Optional Compose overrides](#optional-compose-overrides)).
+
+## Environment variables
+
+### Set in `.env`
+
+Compose reads these from `.env` (or the shell) when it renders the files.
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `MYSQL_PASSWORD` | none, required | Password of the game's database account. |
+| `MYSQL_ROOT_PASSWORD` | none, required | Password of the MySQL `root` account. Passed to `db` only. |
+| `MYSQL_DATABASE` | `lotgd` | Database name. |
+| `MYSQL_USER` | `lotgduser` | The game's database account. |
+| `MYSQL_HOST` | `db` | Database host the web container connects to. |
+| `LOTGD_INSTALL_ENABLED` | `0` | `1` opens the browser installer (see [below](#deliberately-enabling-initial-installation)). |
+| `LOTGD_HTTP_PORT` | `8080` | Host port on `127.0.0.1` that leads to the web container. |
+| `LOTGD_WEB_IMAGE` | `lotgd-web:local` | Image name for `web` (see [Prebuilt image](#prebuilt-image)). |
+| `COMPOSE_PROJECT_NAME` | directory name | Compose's own variable; prefixes container, network and volume names. |
+
+`MYSQL_USEDATACACHE` and `MYSQL_DATACACHEPATH` also appear in `.env.example`,
+but `docker-compose.yml` sets both to fixed values, so changing them in `.env`
+has no effect.
+
+`MYSQL_DATABASE`, `MYSQL_USER` and the two passwords create the database and
+accounts only when `db_data` is still empty. Changing them later does not
+change the accounts in an existing volume.
+
+### Read inside the web container
+
+The image or `docker-compose.yml` sets these. To add or change one, edit the
+`environment:` block of `web`, preferably in an override file of your own.
+Entries in `.env` alone do not reach the container.
+
+| Variable | Value here | Meaning and behaviour when unset |
+| --- | --- | --- |
+| `APP_ENV` | `production` | Twig rechecks template files for changes unless the value is `production` (also when unset). |
+| `MYSQL_HOST`, `MYSQL_USER`, `MYSQL_PASSWORD`, `MYSQL_DATABASE` | from `.env` | Read by `bin/install` (all four required) and by the browser installer to pre-fill the connection form. The running game reads `dbconnect.php` instead. |
+| `MYSQL_USEDATACACHE` | `1` | Data cache choice written to `dbconnect.php` at installation. `bin/install` enables the cache only if this is `1` and the path is not empty. |
+| `MYSQL_DATACACHEPATH` | `/var/cache/lotgd` | Data cache directory written to `dbconnect.php` at installation. |
+| `LOTGD_STATE_PATH` | `/var/lib/lotgd` | Persistent state: `dbconnect.php` and the `installation-complete` marker. Setting it also turns off the missing-files check for incomplete uploads. Unset (outside containers), `dbconnect.php` lives in the game directory and there is no marker. |
+| `LOTGD_DATA_DIR` | `/var/lib/lotgd/logs` | Directory of the installer log `install.log`. The entrypoint refuses to start if it is not inside `LOTGD_STATE_PATH`. Default: `$LOTGD_STATE_PATH/logs`. |
+| `LOTGD_INSTALL_ENABLED` | `0` | The virtual host denies `/installer.php` and `/install/` unless this is exactly `1`. |
+| `LOTGD_BOOTSTRAP_LOG` | not set | File for failures from before the game can handle errors. Default: `logs/bootstrap.log` in the game directory. The web user cannot write that in this image, so those entries reach `docker compose logs web`. |
+| `LOTGD_TRUST_FORWARDED_HEADERS` | not set | Applies to the `Secure` flag of the cookies the game sets besides the PHP session cookie (`lgi`, `template`). Forwarded protocol headers count unless this is `0`, `false` or `no`. |
+| `LOTGD_TRUSTED_PROXY_IPS` | not set | Comma-separated addresses or CIDR blocks allowed to send those headers, for the same cookies. Empty: loopback and private ranges only. |
+
+The last two do not affect the session cookie or HSTS. Those follow the
+`SECURITY_*` keys in `dbconnect.php`, see
+[Tell the application it is behind a proxy](#tell-the-application-it-is-behind-a-proxy).
+If you set an explicit proxy list there, set `LOTGD_TRUSTED_PROXY_IPS` to the
+same value.
+
+The variables that steer the base image (`PHP_EXTENSION_GD`,
+`TEMPLATE_PHP_INI`, `DOCKER_USER`, `APACHE_RUN_USER`, `APACHE_RUN_GROUP`,
+`APACHE_EXTENSION_HEADERS`) are described under
+[PHP runtime image](#php-runtime-image). `PHP_VERSION` comes from the base image.
+
 ## Initial configuration
 
 `.env.example` is a template, not a deployable configuration. Copy it and
@@ -290,7 +360,8 @@ use `env_file`, and every value it needs is listed individually in
 
 | Variable | `web` | `db` | Why |
 | --- | --- | --- | --- |
-| `MYSQL_HOST`, `MYSQL_USER`, `MYSQL_DATABASE` | yes | yes | The installer pre-fills the connection form from them. |
+| `MYSQL_USER`, `MYSQL_DATABASE` | yes | yes | MySQL creates them; the installer pre-fills the connection form from them. |
+| `MYSQL_HOST` | yes | no | Tells the game where the database is. |
 | `MYSQL_PASSWORD` | yes | yes | The game's own, non-administrative database account. |
 | `MYSQL_ROOT_PASSWORD` | **no** | yes | Only MySQL's own entrypoint and health check need the administrative account. The game never authenticates as `root`, so a file-disclosure or code-execution bug in PHP cannot read it out of the environment. |
 | `LOTGD_HTTP_PORT` | no | no | Consumed by Compose when publishing the port. |
@@ -367,7 +438,7 @@ marker. At the end it checks all of this in the database. It prints the
 administrator's password once:
 
 ```text
-Installed Legend of the Green Dragon 2.0.8 +nb Edition.
+Installed Legend of the Green Dragon 2.0.9 +nb Edition.
 Database configuration: /var/lib/lotgd/dbconnect.php
 Modules installed and activated: 15 of 15
 Administrator: YourName
@@ -400,7 +471,19 @@ This password is shown once. Store it now and change it in the game if you like.
   means the installation is not complete; empty the database before trying
   again.
 
-`LOTGD_INSTALL_ENABLED` and an SSH tunnel are not needed for this route.
+Restart the web container afterwards:
+
+```bash
+docker compose restart web
+```
+
+The image still contains `installer.php`, and an installed game answers every
+page with "Major Security Risk" while that file exists. At the next start the
+entrypoint sees the completion marker and removes it.
+
+`LOTGD_INSTALL_ENABLED` and an SSH tunnel are not needed for this route. The
+command exits with `0` on success, `2` for wrong arguments or missing
+variables, and `1` for every other failure.
 
 ### Deliberately enabling initial installation
 
@@ -429,17 +512,25 @@ that marker appears; because application files are root-owned, the root-run
 entrypoint removes `installer.php` on the next container start. The marker takes
 precedence over
 `LOTGD_INSTALL_ENABLED`, so restoring or leaving the flag at `1` cannot restore
-installer access after successful completion. Set `LOTGD_INSTALL_ENABLED=0`
-again and recreate the web container as defense in depth:
+installer access after successful completion.
+
+The browser installer has twelve steps: introduction, license, license
+agreement, database connection, connection test, table check and prefix,
+writing `dbconnect.php`, install type, modules, migrations, administrator
+account, and completion. On the last one, confirm **Delete installer.php now**:
+that writes the marker. Then set `LOTGD_INSTALL_ENABLED=0` again and recreate
+the web container. The recreation is required: until `installer.php` is gone,
+the game answers every page with "Major Security Risk".
 
 ```bash
 docker compose up -d --force-recreate web
 ```
 
-`MYSQL_USEDATACACHE=1` and `MYSQL_DATACACHEPATH=/var/cache/lotgd` enable the
-application data cache. The installer persists these values in `dbconnect.php`.
-Consequently, changing them in `.env` after installation may also require
-updating `dbconnect.php` or regenerating it by running the installer again.
+`MYSQL_USEDATACACHE=1` and `MYSQL_DATACACHEPATH=/var/cache/lotgd`, set by
+`docker-compose.yml` and the image, enable the application data cache. The
+installer stores them in `dbconnect.php` as `DB_USEDATACACHE` and
+`DB_DATACACHEPATH`, and the game reads them from there. To change them after
+installation, edit `dbconnect.php` and restart the web service.
 
 ## Production
 
@@ -517,11 +608,13 @@ container.
 
 | Denied | Reason |
 | --- | --- |
-| `/bin`, `/config`, `/docker`, `/docs`, `/logs`, `/migrations`, `/scripts`, `/tests`, `/vendor` | No web-reachable entry point. `/logs` would otherwise serve `bootstrap.log`, and `/docker` carries a second copy of the readiness probe plus the entrypoint and PHP ini files. |
+| `/bin`, `/config`, `/data`, `/docker`, `/docs`, `/logs`, `/migrations`, `/scripts`, `/tests`, `/tools`, `/vendor` | No web-reachable entry point. `/logs` would otherwise serve `bootstrap.log`, and `/docker` carries a second copy of the readiness probe plus the entrypoint and PHP ini files. |
 | `/src`, except `*.js` | Application classes. The tree also ships two browser scripts that legacy modules load by their current URL — `EDom::includeScript()` emits `<script src='src/Lotgd/e_dom.js'>`, and modules may reference `src/Lotgd/md5.js` — so JavaScript stays reachable there and everything else is denied. |
 | `*.php` under `/lib`, `/modules`, `/pages`, `/async/common` | Include-only code that depends on the bootstrap of a root entry point. Non-PHP assets in those trees stay reachable. |
 | `cron.php` | A CLI maintenance entry point. Depending on `register_argc_argv`, an HTTP request can supply the execution bitmask through the query string and start a newday or database-cleanup run. |
-| Dotfiles and `*.bak` | `.env`, `.git` metadata, editor state, and stray backups. |
+| Files whose name starts with a dot, and `*.bak` | `.env`, editor state, and stray backups. The rule matches file names, not directories: files inside `.git/` are not covered. The production image contains no `.git/`. |
+| `datacache-*` | Data cache entries, should the cache be placed inside the document root. |
+| `/install/errors/` | Installer diagnostics. Denied even while installation is enabled. |
 | `*.dist`, `*.htm`, `*.ini`, `*.lock`, `*.log`, `*.neon`, `*.sh`, `*.sql`, `*.twig`, `*.yml`, `*.yaml`, `*.md`, `composer.json`, `Dockerfile`, `phpunit.xml`, `phpcs.xml` | Sources and metadata that PHP or the build reads, but that must not be downloadable verbatim. |
 | `/install`, `/installer.php` | Denied unless installation is explicitly enabled and not yet completed (see above). |
 | `/_health/ready` | `Require local`; reachable only from inside the container. |
@@ -543,6 +636,7 @@ container, so a regression in the vhost fails CI rather than a production audit.
 
 The same rules exist for non-Docker deployments in the repository's root
 `.htaccess`, together with an equivalent Nginx snippet in its trailing comment.
+The repository ships no Nginx configuration or PHP-FPM setup of its own.
 
 ### Optional Compose overrides
 
@@ -637,8 +731,9 @@ entirely.
 #### Tell the application it is behind a proxy
 
 Apache in this container always speaks plain HTTP, so PHP sees
-`HTTPS` as unset and would emit non-`Secure` session cookies and absolute
-`http://` URLs. After installation, set the following keys in `dbconnect.php`
+`HTTPS` as unset and would emit a non-`Secure` session cookie. Absolute links
+(mails, logdnet) use the game setting **Server URL**, so set that to the
+`https://` address. After installation, set the following keys in `dbconnect.php`
 (inside the `lotgd_state` volume) so the game trusts the proxy's forwarded
 protocol — and only the proxy's:
 
@@ -685,7 +780,7 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
 ```
 
 The override sets `APP_ENV=development`, enables displayed errors and PHP/Twig
-timestamp checks, and mounts the checkout at `/var/www/html`. Named volumes mask
+timestamp checks (`docker/php/development.ini`), and mounts the checkout at `/var/www/html`. Named volumes mask
 `vendor/` and `/var/cache/lotgd`, so dependencies and generated files remain
 container-local rather than being written into the host checkout.
 
@@ -695,17 +790,34 @@ contains the runtime's PHP version. The entrypoint links the file into it as
 `zzz-lotgd-development.ini`, sorting after the production settings, so the
 Compose file never has to be edited when the PHP version changes.
 
-Rebuild after changing Composer dependencies or the image configuration:
+Rebuild after changing the image configuration:
 
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build --force-recreate
 ```
 
+`vendor/` and the autoload maps live in the named volume `lotgd_vendor`, which
+Docker fills from the image only while the volume is empty. The classmap is
+authoritative, so a new class under `src/` is not found either. After changing
+Composer dependencies or adding classes, remove the volume and start again:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.dev.yml down
+docker volume rm <project>_lotgd_vendor     # e.g. lotgd_lotgd_vendor
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
+```
+
+Because the checkout is the document root, the entrypoint changes files in it:
+it creates a `dbconnect.php` symlink into the state volume when the checkout
+has none, and once the `installation-complete` marker exists it deletes
+`installer.php` from the checkout on every start (restore it with
+`git checkout installer.php`).
+
 The bind mount puts the *whole* checkout into the document root, including
 `.git/`, `.env`, and the test suite, which the production image excludes through
-`.dockerignore`. The virtual host denies all of them (see
-[HTTP access boundary](#http-access-boundary)), and the development port stays
-on loopback — but the override is still meant for a workstation, never for a
+`.dockerignore`. The virtual host denies `.env` and `tests/`, but not the files
+inside `.git/` (see [HTTP access boundary](#http-access-boundary)). The
+development port stays on loopback — but the override is still meant for a workstation, never for a
 host that is reachable from the internet. Displayed errors are enabled there and
 will happily print file paths and query fragments to whoever asks.
 
@@ -735,6 +847,26 @@ docker compose exec --user root web chown -R www-data:www-data /var/cache/lotgd
 docker compose exec --user root web chmod -R u+rwX,g+rwX /var/cache/lotgd
 ```
 
+## Scheduled tasks (cron)
+
+No cron job is needed by default: the first new day of each game day runs the
+daily maintenance. The containers run no cron daemon.
+
+`cron.php` takes a bitmask: `1` daily reset, `2` database maintenance (at most
+once a day, unless a second argument `1` forces it), `4` comment cleanup, `8`
+expiry of old characters, `16` relaying realtime events. To move the daily
+maintenance to cron, turn on the game setting **Let the newday-runonce run via
+a cronjob** and schedule on the host, once per game day:
+
+```bash
+cd /path/to/lotgd && docker compose exec -T --user www-data web php cron.php 15
+```
+
+Every run with bit `1` performs the daily reset, so do not schedule that bit
+more often than you want new days processed. Every run, whatever the mask, also
+records the time that the built-in rollover checks. With the setting off, a
+frequent cron job therefore stops the built-in daily maintenance from running.
+
 ## Health and performance verification
 
 Compose waits for MySQL's health check before starting the web service. The web
@@ -747,7 +879,7 @@ Validate and inspect the running deployment:
 ```bash
 docker compose config
 docker compose ps
-docker run --rm <image> php -m
+docker compose exec web php -m     # command-line PHP
 docker compose exec --user www-data web sh -c 'test -w /var/cache/lotgd/twig && test -w /var/cache/lotgd/doctrine'
 docker compose exec web find /var/cache/lotgd -mindepth 1 -maxdepth 2 -type f -print
 ```
@@ -776,7 +908,8 @@ the configured database. The readiness URL is restricted to requests from
 inside the web container; use `docker compose ps` or Docker's health status
 instead of publishing the probe through a reverse proxy. Installation can
 therefore proceed while the container reports `starting` or `unhealthy`, and a
-completed installation transitions it to `healthy` without a restart.
+completed installation turns it `healthy` without a restart. The game itself
+still needs the restart that removes `installer.php`.
 
 The repository also includes a focused production smoke test and configuration
 regression test (both require the Docker Compose plugin). Build an image once
@@ -865,7 +998,7 @@ the state archive contains the database password.
 Restoring into a fresh stack:
 
 ```bash
-docker compose up -d db
+docker compose up -d --wait db
 set -a; . ./.env; set +a
 gunzip -c lotgd-db-<stamp>.sql.gz \
     | docker compose exec -T -e MYSQL_PWD="$MYSQL_ROOT_PASSWORD" db \
@@ -919,7 +1052,11 @@ docker compose exec -T --user www-data web php bin/doctrine migrations:migrate -
 ```
 
 The superuser **Diagnostics** page lists any migration that is still pending
-and can apply it.
+and can apply it. Afterwards, refresh changed modules before players do:
+
+```bash
+docker compose exec -T --user www-data web php bin/modules-refresh
+```
 
 Check `UPGRADING.md` and `CHANGELOG.md` before every update; some releases add
 configuration keys to `dbconnect.php` that the installer would normally write.

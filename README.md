@@ -130,7 +130,8 @@ Regular upkeep tasks:
 - Twig template engine
 - Async/Ajax UX improvements (one async endpoint, `async/process.php`)
 - PHP 8.3 baseline
- 
+- Since 2.0.9: live features (pages that change in place, realtime updates, guarded bank actions, grants, live duels), off until an administrator turns them on in *Game Settings*; see [UPGRADING.md](UPGRADING.md#live-features-reactive-core)
+
 Performance defaults:
 - zlib output compression enabled when available.
 - Data cache and Twig cache use the `datacachepath` directory; the game warns admins if the path is missing or not writable.
@@ -139,20 +140,55 @@ Performance defaults:
 
 ## Further Reading
 
-For details on key components:
+Every document in `docs/`, plus the other references in this repository.
 
-- [docs/Nav.md](docs/Nav.md)
-- [docs/Doctrine.md](docs/Doctrine.md)
-- [docs/TranslationsGuide.md](docs/TranslationsGuide.md)
- - [UPGRADING.md](UPGRADING.md) — 1.3.x → 2.0 changes, performance defaults
- - [docs/Deprecations.md](docs/Deprecations.md) — deprecations and migration timelines
+Running a game:
+
+- [docs/AdminGuide.md](docs/AdminGuide.md): superuser permissions, modules, cron, logs and other administration tasks
+- [docs/Settings.md](docs/Settings.md): reference of all game settings
+- [docs/InstallWebspace.md](docs/InstallWebspace.md): installing on shared hosting without a command line
+- [docs/Docker.md](docs/Docker.md): running, updating and backing up the Docker deployment
+- [docs/RaspberryPiDocker.md](docs/RaspberryPiDocker.md): the Docker deployment on a Raspberry Pi
+- [docs/RealtimeHosting.md](docs/RealtimeHosting.md): hosting realtime updates with polling or server-sent events
+- [docs/LegacyPhp82.md](docs/LegacyPhp82.md): adjustments for a host that only offers PHP 8.2
+- [UPGRADING.md](UPGRADING.md): 1.3.x to 2.0 and later upgrade notes, performance defaults
+- [docs/LegacyREADME.md](docs/LegacyREADME.md): installation and upgrade notes of the legacy releases
+
+Writing modules and templates:
+
+- [docs/ModuleDevelopment.md](docs/ModuleDevelopment.md): guide for module authors
+- [docs/Hooks.md](docs/Hooks.md): module hook reference
+- [docs/LegacyWrappers.md](docs/LegacyWrappers.md): the `lib/*.php` functions and the namespaced methods behind them
+- [docs/TranslationsGuide.md](docs/TranslationsGuide.md): the translation system
+- [docs/Deprecations.md](docs/Deprecations.md): deprecations and migration timelines
+- [templates_twig/README.md](templates_twig/README.md): Twig skins
+
+Core code:
+
+- [docs/Namespaces.md](docs/Namespaces.md): overview of the namespaces under `src/`
+- [docs/Lotgd.md](docs/Lotgd.md): the classes directly under `\Lotgd`
+- [docs/Nav.md](docs/Nav.md): navigation helpers in `\Lotgd\Nav`
+- [docs/Forest.md](docs/Forest.md): the `\Lotgd\Forest` namespace
+- [docs/MySQL.md](docs/MySQL.md): the database layer in `\Lotgd\MySQL`
+- [docs/Doctrine.md](docs/Doctrine.md): entities, prepared statements and migrations
+- [docs/DBAL4-Migration-Guide-Notes.md](docs/DBAL4-Migration-Guide-Notes.md): notes on the Doctrine DBAL 4 changes
+- [docs/PasskeyService.md](docs/PasskeyService.md): the passkey (WebAuthn) service and its security boundaries
+- [docs/ReactiveCore.md](docs/ReactiveCore.md): design and phases of the live features
+- [docs/ReactiveCore-Inventory.md](docs/ReactiveCore-Inventory.md): where requests end and accounts are written, the inventory behind the live features
+
+History and project policy:
+
+- [CHANGELOG.md](CHANGELOG.md): changes since 1.3.2
+- [docs/LegacyChangelog.txt](docs/LegacyChangelog.txt): archived changelog of the releases before that
+- [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
 
 ## Twig Templates
 
 Twig templates reside in the `templates_twig/` directory. Each template should
 have its own folder containing a `config.json`, `page.twig`, and `popup.twig`.
 The distribution includes the **aurora** template and uses it as the default
-skin. You can switch to another template by changing the `defaultskin` setting
+skin; `aurora_minimal`, `aurora_test`, `modern`, `puritanic` and `puritanic_ai`
+ship next to it. You can switch to another template by changing the `defaultskin` setting
 or by setting a `template` cookie. If a matching folder is found, pages are
 rendered with Twig; classic `.htm` templates continue to work as before.
 Twig views receive variables for common placeholders like `nav`, `stats`, and
@@ -183,9 +219,10 @@ or written to, templates are rendered without caching.
 
 `dbconnect.php` is created by the installer and stores database and cache
 settings in plain PHP. It is the only core file not overwritten during updates
-and remains the primary place for these settings. Site-specific overrides can
-be placed in the `config/` directory (e.g., `config/configuration.php`) to keep
-them separate from the core. After installation you can edit `dbconnect.php` to
+and remains the primary place for these settings. The `config/` directory holds
+optional site files, each with a `.dist` template: `async.settings.php` (Ajax
+polling), `composer.local.json` (extra Composer packages and namespaces) and
+`smsnotify.php` (notification when the database connection fails). After installation you can edit `dbconnect.php` to
 point the cache at a writable directory:
 
 ```php
@@ -291,12 +328,13 @@ dependencies while omitting development files such as the `tests/` directory.
 
 | Constant               | Bit value | Routine              | Notes |
 | ---------------------- | --------- | -------------------- | ----- |
-| `CRON_NEWDAY`          | `1`       | Daily reset          | Calls `Newday::runOnce()` to process turns, buffs, and cache maintenance. |
-| `CRON_DBCLEANUP`       | `2`       | Database maintenance | Runs `Newday::dbCleanup()` to optimize all tables. Accepts an optional second CLI argument to force an optimization even if the daily timer has not elapsed. |
-| `CRON_COMMENTCLEANUP`  | `4`       | Content cleanup      | Purges old commentary, news, referers, mail, fail logs, and archives via `Newday::commentCleanup()`. |
-| `CRON_CHARCLEANUP`     | `8`       | Character expiration | Invokes `Newday::charCleanup()` and `ExpireChars::expire()` to remove inactive characters. |
+| `CRON_NEWDAY`          | `1`       | Daily reset          | Calls `Newday::runOnce()`: runs the `newday-runonce` hook and deletes data cache files older than 24 hours. While `newdaycron` is off it also runs the three cleanups below. |
+| `CRON_DBCLEANUP`       | `2`       | Database maintenance | Runs `Newday::dbCleanup()` to optimize all tables, at most once a day. A second CLI argument of `1` forces it. |
+| `CRON_COMMENTCLEANUP`  | `4`       | Content cleanup      | Runs `Newday::commentCleanup()`: deletes expired referers, mail, news, commentary, moderated comments, login failures, logs and live-feature records, and moves the debug log to its archive. |
+| `CRON_CHARCLEANUP`     | `8`       | Character expiration | Runs `Newday::charCleanup()`, which calls `ExpireChars::expire()` to remove inactive characters. |
+| `CRON_REALTIME`        | `16`      | Realtime relay       | Delivers realtime events a page request left behind. Does nothing while Realtime is off. |
 
-Invoke `php cron.php` with no arguments for the full maintenance run (`1|2|4|8 = 15`). Supply a bitmask to limit the routines—for example, `php cron.php 5` (`1|4`) runs the newday reset and content cleanup while skipping database/character cleanup. Leave off the second argument unless you need to force database optimization.
+The script needs a bitmask argument; without one it prints its usage and exits with status 1. `php cron.php 31` runs everything. For example, `php cron.php 5` (`1|4`) runs the daily reset and the content cleanup. Pass the second argument only to force database optimization.
 
 Enable the `newdaycron` flag in the admin settings (or set `newdaycron` to `1` in the `settings` table) to process new days exclusively through the cron job instead of when the first player logs in. Each maintenance step records its work in the Game Log (Superuser ➜ Game Log or `gamelog.php`), letting administrators confirm that the cron run completed successfully.
 
@@ -323,17 +361,19 @@ the Game Settings menu sends a test mail to the admin address.
 
 Enable `notify_on_warn` or `notify_on_error` and set `notify_address` in the
 **Error Notification** section to receive site warnings or errors via email.
-These notifications rely on the data cache, so ensure `$DB_USEDATACACHE` is set
-to `1` and `$DB_DATACACHEPATH` points to a writable directory in
-`dbconnect.php`.
+Separate several addresses with `;`; with none set, the mail goes to the game
+admin address. `notify_every` (minutes, default 30) limits how often the same
+message is sent. That limit is kept in the data cache, so set `DB_USEDATACACHE`
+to `1` and `DB_DATACACHEPATH` to a writable directory in `dbconnect.php`;
+without it every occurrence is mailed.
 
 ## Beta Setup
 
-`pavilion.php` is an optional script used when beta features are enabled per
-player. Players flagged for beta access see a link to the pavilion in the
-village and can use it to try experimental features. The repository provides a
-minimal template for this file which simply displays a message and a commentary
-section. Customize it to implement your own beta content.
+`pavilion.php` is an optional page for beta features. While the setting
+`betaperplayer` is on (the default) and the file exists, the village links to
+it. The link and the page are not restricted to players carrying the beta flag,
+so add that check yourself if the content must be limited. The repository
+provides a minimal template which displays a message and a commentary section. Customize it to implement your own beta content.
 
 ## After Upgrading
 
@@ -442,7 +482,8 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
 The development override mounts the checkout while keeping `vendor/` and the
 application cache in Docker volumes. A separate state volume preserves the
 installer-generated `dbconnect.php` and installer-completion state across image
-replacements. Production serves only HTTP on the chosen `LOTGD_HTTP_PORT`;
+replacements. Production serves only HTTP on the chosen `LOTGD_HTTP_PORT`
+(default `8080`, bound to `127.0.0.1`);
 deploy it behind a TLS-terminating reverse proxy for HTTPS.
 TLS is intentionally not bundled because each deployment must supply and renew
 certificates for its own domain, for example through Let's Encrypt.
