@@ -215,7 +215,7 @@ Run it from your system's scheduler, but ensure it cannot be accessed directly o
 
 | Constant              | Bit value | Routine              | Notes |
 | --------------------- | --------- | -------------------- | ----- |
-| `CRON_NEWDAY`         | `1`       | Daily reset          | Calls `Newday::runOnce()`: the `newday-runonce` hook and cache cleanup. |
+| `CRON_NEWDAY`         | `1`       | Daily reset          | Calls `Newday::runOnce()`: the `newday-runonce` hook and cache cleanup; while `newdaycron` is off also the three cleanups below. |
 | `CRON_DBCLEANUP`      | `2`       | Database maintenance | Runs `Newday::dbCleanup()` at most once a day (pass a second CLI argument of `1` to force it). |
 | `CRON_COMMENTCLEANUP` | `4`       | Content cleanup      | Executes `Newday::commentCleanup()` to purge aged commentary, news, mail, and logs. |
 | `CRON_CHARCLEANUP`    | `8`       | Character expiration | Invokes `Newday::charCleanup()` / `ExpireChars::expire()` to remove inactive characters. |
