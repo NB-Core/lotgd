@@ -47,7 +47,7 @@ owners are asked for a passkey again. While the module is inactive nobody is cha
 |---|---|
 | `player-login` (priority 1000) | If TOTP is on or a passkey exists, stages the challenge; otherwise clears old challenge state |
 | `everyhit` | Turns a staged challenge into the pending state and keeps the player on the challenge |
-| `player-logout` | Clears the pending state and the stored return target |
+| `player-logout` | Clears the pending state and the stored return target; keeps the lockout |
 | `footer-prefs` | Adds *Security -> Two-factor authentication* to the preferences |
 
 ## Operations
@@ -85,7 +85,7 @@ There is no button to turn TOTP off or to replace the secret. That takes the rec
    - `twofactorauth_resume_restorepage`
    - `twofactorauth_resume_allowednavs`
    - `twofactorauth_pending = true`
-3. On the next `everyhit`, the module persists challenge state (`pending_challenge`, `pending_since`, lock counters) and writes the staged resume snapshot into module prefs.
+3. On the next `everyhit`, the module persists challenge state (`pending_challenge`, `pending_since`) and writes the staged resume snapshot into module prefs.
 4. While `pending_challenge=1`, navigation stays jailed to challenge actions only. Background requests other than the async endpoint get HTTP 403 with `{"status":"error","error":"2fa_pending"}`. The challenge page offers **Submit token**, **Use passkey** (if one exists), **Disable via email** and **Logout**.
 5. Successful verification does **not** jump directly to village; it offers a continue link to `runmodule.php?module=twofactorauth&op=resume`. After a passkey the browser goes there by itself.
 6. `op=resume` restores `restorepage` and `allowednavs` from the stored snapshot, validates that the target URI is allowlisted for this transition, then redirects to the original destination. If no valid target exists, it falls back to village.
@@ -103,8 +103,9 @@ While the challenge waits, every other page request (the Message of the Day, mai
 - Each wrong code or failed passkey check raises `failed_attempts`. A wrong code is answered after about 2 seconds.
 - At `max_attempts`, `locked_until` is set to now plus `lock_seconds`. While locked, nothing is checked.
 - The counter is not reset when the lock ends: the next failure locks again at once.
-- A successful verification, a logout or a new password login resets counter and lock. The lock therefore slows
-  down guessing within one login only.
+- Only a successful verification, or turning 2FA off by the recovery link, resets counter and lock. A logout or a
+  new password login keeps both.
+- Without a stored secret (passkeys only, or a secret that cannot be read) no code is accepted.
 
 ## Recovery flow (disable via email)
 
@@ -123,7 +124,7 @@ e-mail recovery; use the admin rescue below.
 
 ## Admin rescue of a locked-out player
 
-A temporary lock ends by itself, or when the player logs out and in again. For a lost authenticator or passkey,
+A temporary lock ends by itself; logging in again does not shorten it. For a lost authenticator or passkey,
 remove the second factor in the database (add your table prefix; `123` is the account ID). This needs raw SQL
 access:
 
@@ -183,7 +184,7 @@ The recovery token is `base64url(JSON {acctid, email, exp}).base64url(HMAC-SHA25
 - Replay protection rejects previously used timesteps.
 - Brute-force mitigation uses failed-attempt counters and lockouts (see [Lockout](#lockout) for their limits).
 - Invalid token submissions keep the pending challenge active, add a short delay (`~2s`), and present the retry form again instead of forcing immediate logout.
-- Verification outcomes (success and failure reasons `format`, `mismatch`, `replay`, `locked`, `passkey_...`) and the use of a recovery link are recorded with `SecurityLog` (game log and server log), without codes or secrets.
+- Verification outcomes (success and failure reasons `format`, `no_secret`, `mismatch`, `replay`, `locked`, `passkey_...`) and the use of a recovery link are recorded with `SecurityLog` (game log and server log), without codes or secrets.
 - Step traces go to the debug log only while the game setting `debug` is on.
 - Detailed error information in the passkey dialogs is shown to megausers only.
 

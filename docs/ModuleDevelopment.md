@@ -323,7 +323,7 @@ Access:
   switches the check off for this module's page.
 - `allowanonymous => true` lets visitors without a login run the page.
 - `runmodule.php` leaves permissions to the module, also for administration
-  links (`admin=1`, which load inactive modules too). Every administrative operation must call
+  links (`admin=1`, which load inactive modules too, for accounts with Grotto access). Every administrative operation must call
   `\Lotgd\SuAccess::check(SU_...)` itself, and a page with `allowanonymous` or
   `override_forced_nav` must check in `_run()` who may do what.
 
