@@ -115,7 +115,7 @@ A player gets the skin in the `template` cookie (set in the preferences, or on t
 `homeskinselect` is on; Twig values read `twig:<name>`), else the setting `defaultskin`, else
 `DEFAULT_TEMPLATE` (`twig:aurora`).
 
-Compiled templates are stored in `twig/` below the data cache path (`DB_DATACACHEPATH` in `dbconnect.php`, the
+Compiled templates are stored in `twig/` below the data cache path (`DB_DATACACHEPATH` in `dbconnect.php`,
 `/tmp` if unset). If that directory cannot be written, nothing is cached. With
 `APP_ENV=production` (the default of the Docker image) the game does not check the source files for changes:
 delete the `twig/` directory after editing a skin. With any other value, or none, changes show at once.
