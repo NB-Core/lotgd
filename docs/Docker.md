@@ -864,9 +864,8 @@ cd /path/to/lotgd && docker compose exec -T --user www-data web php cron.php 15
 ```
 
 Every run with bit `1` performs the daily reset, so do not schedule that bit
-more often than you want new days processed. Every run, whatever the mask, also
-records the time that the built-in rollover checks. With the setting off, a
-frequent cron job therefore stops the built-in daily maintenance from running.
+more often than you want new days processed. A run with
+that bit also records the time that the built-in rollover checks; other runs do not.
 
 ## Health and performance verification
 
@@ -1051,9 +1050,6 @@ after step 2; the game then only records the new version:
 ```bash
 docker compose exec -T --user www-data web php bin/doctrine migrations:migrate --no-interaction
 ```
-
-Skip that command if you set a table prefix (`DB_PREFIX`): the command line does
-not apply it to the tables. The first page request does.
 
 The superuser **Diagnostics** page lists any migration that is still pending
 and can apply it. Afterwards, refresh changed modules before players do:

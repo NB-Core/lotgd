@@ -143,26 +143,29 @@ function clanMembership(): void
             'oldrank' => $row['clanrank'],
         ]);
 
-        $sql = sprintf(
-            <<<'SQL'
-                UPDATE %s
-                SET clanrank = %d, clanid = 0, clanjoindate = '%s', version = version + 1
-                WHERE acctid = %d AND clanid = %d AND clanrank <= %d
-            SQL,
-            Database::prefix('accounts'),
-            CLAN_APPLICANT,
-            DATETIME_DATEMIN,
-            $remove,
-            $session['user']['clanid'],
-            $session['user']['clanrank']
-        );
+        // As for a rank change: a module may keep the member or do it itself.
+        if (!(isset($args['handled']) && $args['handled'])) {
+            $sql = sprintf(
+                <<<'SQL'
+                    UPDATE %s
+                    SET clanrank = %d, clanid = 0, clanjoindate = '%s', version = version + 1
+                    WHERE acctid = %d AND clanid = %d AND clanrank <= %d
+                SQL,
+                Database::prefix('accounts'),
+                CLAN_APPLICANT,
+                DATETIME_DATEMIN,
+                $remove,
+                $session['user']['clanid'],
+                $session['user']['clanrank']
+            );
 
-        Database::query($sql);
-        Application::withdraw($remove);
-        DebugLog::add(
-            "Player {$session['user']['name']} removed player {$row['login']} from {$claninfo['clanname']}.",
-            $remove
-        );
+            Database::query($sql);
+            Application::withdraw($remove);
+            DebugLog::add(
+                "Player {$session['user']['name']} removed player {$row['login']} from {$claninfo['clanname']}.",
+                $remove
+            );
+        }
 
         // Delete unread application emails from this user.
         $subj = SafeEscape::escape(serialize([$apply_short, $row['name']]));

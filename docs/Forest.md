@@ -79,7 +79,7 @@ Hooks, in order: `validforestloc` (only for the dragon link), `forest-desc` (onl
 
 **Level.** In one third of searches the level may shift: +1 with a chance of 1 in 5, −1 with 1 in 3. `slum` subtracts 1, `thrill` adds 1, `suicide` adds 1 (levels 1–7), 2 (8–13) or 1 (14 and above).
 
-**Number of creatures.** One, unless dragon kills ≥ `multifightdk` (10) and a `multichance` percent (25) roll succeeds. Then the count is random between `multibasemin` (2) and `multibasemax` (3), adjusted by search type: `slum` subtracts a random value between `multislummin` and `multibasemax` (`multislummax` is not read), `thrill` adds `multithrillmin`–`multithrillmax` (1–2), `suicide` adds `multisuimin`–`multisuimax` (2–4). The count is capped at the player's level, and the range of creature levels widens downwards (and sometimes upwards).
+**Number of creatures.** One, unless dragon kills ≥ `multifightdk` (10) and a `multichance` percent (25) roll succeeds. Then the count is random between `multibasemin` (2) and `multibasemax` (3), adjusted by search type: `slum` subtracts a random value between `multislummin` and `multislummax` (0–1), `thrill` adds `multithrillmin`–`multithrillmax` (1–2), `suicide` adds `multisuimin`–`multisuimax` (2–4). The count is capped at the player's level, and the range of creature levels widens downwards (and sometimes upwards).
 
 **Creatures.** Random rows of `creatures` with `forest = 1` in the level range. With `allowpackmonsters`, a group has a one in six chance to be copies of one creature. Without a matching row, the player fights an evil doppelganger of their own character (not buffed). Creatures are passed through `buffBadguy()`; a single or mixed group also loads `scripts/<creatureaiscript>.php` if that file exists.
 
@@ -100,7 +100,7 @@ A module registers an event with `module_addeventhook('forest', 'return 100;')`;
 | `suicide` / `suicidedk` | 0 / 10 | Suicide search. |
 | `maxlevel` | 15 | Dragon link; no gems at this level. |
 | `multifightdk` / `multichance` | 10 / 25 | Multiple enemies. |
-| `multibasemin`, `multibasemax`, `multislummin`, `multithrillmin`, `multithrillmax`, `multisuimin`, `multisuimax` | 2, 3, 0, 1, 2, 2, 4 | Group size. `multislummax` exists but is not read. |
+| `multibasemin`, `multibasemax`, `multislummin`, `multislummax`, `multithrillmin`, `multithrillmax`, `multisuimin`, `multisuimax` | 2, 3, 0, 1, 1, 2, 2, 4 | Group size. |
 | `allowpackmonsters` | 0 | Packs of one creature. |
 | `dropmingold` | 0 | Minimum gold drop. |
 | `forestgemchance` | 25 | Gem odds (1 in X). |

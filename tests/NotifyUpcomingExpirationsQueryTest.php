@@ -71,4 +71,33 @@ final class NotifyUpcomingExpirationsQueryTest extends TestCase
         $this->assertSame(1, $GLOBALS['mail_sent_count']);
         $this->assertStringContainsString('sentnotice = :sentNotice', $connection->queries[1] ?? '');
     }
+
+    public function testTheSettingOfTheFormDecidesWhenTheNoticeGoesOut(): void
+    {
+        Settings::setInstance(new DummySettings([
+            'expireoldacct' => 45,
+            'serverurl' => 'http://example.com',
+            'expirenotificationdays' => '15',
+            'notifydaysbeforedeletion' => 5,
+        ]));
+        Database::$mockResults = [[]];
+        $connection = CoreDatabase::getDoctrineConnection();
+
+        ExpireChars::notifyUpcomingExpirationsForTests();
+
+        $threshold = $connection->executeQueryParams[0]['threshold'] ?? '';
+        $this->assertSame(date('Y-m-d', strtotime('-30 days')), substr($threshold, 0, 10));
+    }
+
+    public function testNoNoticeWhenAccountsNeverExpire(): void
+    {
+        Settings::setInstance(new DummySettings(['expireoldacct' => 0]));
+        $connection = CoreDatabase::getDoctrineConnection();
+        $connection->queries = [];
+
+        ExpireChars::notifyUpcomingExpirationsForTests();
+
+        $this->assertSame([], $connection->queries);
+        $this->assertSame(0, $GLOBALS['mail_sent_count']);
+    }
 }

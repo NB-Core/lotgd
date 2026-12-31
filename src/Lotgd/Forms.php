@@ -1187,13 +1187,13 @@ JS;
                 array_shift($inf_list);
                 array_shift($inf_list);
                 $select = '';
-                while ($optval = array_shift($inf_list)) {
+                while (($optval = array_shift($inf_list)) !== null && $optval !== '') {
                     $optdis = array_shift($inf_list);
                     if (!$pretrans) {
                         $optdis = Translator::translateInline($optdis);
                     }
                     if (is_array($row[$key])) {
-                        $checked = $row[$key][$optval] ? true : false;
+                        $checked = !empty($row[$key][$optval]);
                     } else {
                         Output::getInstance()->debug('You must pass an array as the value when using a checklist.');
                         $checked = false;
@@ -1212,7 +1212,7 @@ JS;
                 array_shift($inf_list);
                 array_shift($inf_list);
                 $select = '';
-                while ($optval = array_shift($inf_list)) {
+                while (($optval = array_shift($inf_list)) !== null && $optval !== '') {
                     $optdis = array_shift($inf_list);
                     if (!$pretrans) {
                         $optdis = Translator::translateInline($optdis);
@@ -1371,6 +1371,8 @@ JS;
 
             case 'checkbox':
                 $checked = !empty($row[$key]);
+                // A browser sends nothing for an unchecked box; this says "off".
+                $output->rawOutput("<input type='hidden' name='$keyout' value='0'>");
                 $output->rawOutput("<input id='$entityId' type='checkbox' name='$keyout' value='1'" . ($checked ? ' checked' : '') . '>');
                 break;
 

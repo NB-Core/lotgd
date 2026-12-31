@@ -334,7 +334,7 @@ dependencies while omitting development files such as the `tests/` directory.
 | `CRON_CHARCLEANUP`     | `8`       | Character expiration | Runs `Newday::charCleanup()`, which calls `ExpireChars::expire()` to remove inactive characters. |
 | `CRON_REALTIME`        | `16`      | Realtime relay       | Delivers realtime events a page request left behind. Does nothing while Realtime is off. |
 
-The script needs a bitmask argument; without one it prints its usage and exits with status 1. `php cron.php 31` runs everything. Bit `1` performs the daily reset on every run, so schedule it once per game day only. Every run, whatever the mask, also records the time the built-in rollover checks: while `newdaycron` is off, a frequent cron job stops the built-in daily maintenance. For example, `php cron.php 5` (`1|4`) runs the daily reset and the content cleanup. Pass the second argument only to force database optimization.
+The script needs a bitmask argument; without one it prints its usage and exits with status 1. `php cron.php 31` runs everything. Bit `1` performs the daily reset on every run, so schedule it once per game day only. A run with that bit also records the time the built-in rollover checks; other runs do not. For example, `php cron.php 5` (`1|4`) runs the daily reset and the content cleanup. Pass the second argument only to force database optimization.
 
 Enable the `newdaycron` flag in the admin settings (or set `newdaycron` to `1` in the `settings` table) to process new days exclusively through the cron job instead of when the first player logs in. Each maintenance step records its work in the Game Log (Superuser ➜ Game Log or `gamelog.php`), letting administrators confirm that the cron run completed successfully.
 

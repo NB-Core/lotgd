@@ -127,7 +127,7 @@ class Nav
             unset(self::$blockednavs["unblock$p"][$link]);
         }
         if ($partial) {
-            foreach (self::$blockednavs['unblockpartial'] as $val) {
+            foreach (array_map('strval', array_keys(self::$blockednavs['unblockpartial'])) as $val) {
                 if (
                     substr($link, 0, strlen($val)) == $val ||
                     substr($val, 0, strlen($link)) == $link
@@ -172,7 +172,7 @@ class Nav
             unset(self::$blockednavs["block$p"][$link]);
         }
         if ($partial) {
-            foreach (self::$blockednavs['blockpartial'] as $val) {
+            foreach (array_map('strval', array_keys(self::$blockednavs['blockpartial'])) as $val) {
                 if (
                     substr($link, 0, strlen($val)) == $val ||
                     substr($val, 0, strlen($link)) == $link
@@ -254,7 +254,8 @@ class Nav
             self::$sections[$sectionKey]->headline = $text;
         }
         if ($translate === false) {
-            $instance->addNoTranslate([$key, '']);
+            // The key privateAddNav() and privateAddSubHeader() look for.
+            $instance->addNoTranslate([$text, false]);
         }
     }
 
@@ -306,7 +307,8 @@ class Nav
             self::$navschema[$key] = Translator::getNamespace();
         }
         if ($translate === false) {
-            $instance->addNoTranslate([$key, '']);
+            // The key privateAddNav() and privateAddSubHeader() look for.
+            $instance->addNoTranslate([$text, false]);
         }
     }
 
@@ -320,6 +322,10 @@ class Nav
             return;
         }
         self::addSubHeader($text, $translate);
+        if (!$translate) {
+            // buildNavs() closes the colour before it looks the headline up.
+            self::getInstance()->addNoTranslate([$text . '`0', false]);
+        }
         if (self::$currentSubSection instanceof NavigationSubSection) {
             self::$currentSubSection->colored = true;
         }
@@ -450,11 +456,13 @@ class Nav
             return true;
         }
         foreach (self::$blockednavs['blockpartial'] as $l => $dummy) {
+            $l = (string) $l;
             if (substr($link, 0, strlen($l)) == $l) {
                 if (isset(self::$blockednavs['unblockfull'][$link]) && self::$blockednavs['unblockfull'][$link]) {
                     return false;
                 }
                 foreach (self::$blockednavs['unblockpartial'] as $l2 => $dummy2) {
+                    $l2 = (string) $l2;
                     if (substr($link, 0, strlen($l2)) == $l2) {
                         return false;
                     }
@@ -599,7 +607,7 @@ class Nav
                             $header .= '`0';
                         }
                     }
-                    $sublinks .= self::privateAddSubHeader($header, $sub->translate ?? true);
+                    $sublinks .= self::privateAddSubHeader($header);
                     foreach ($sub->getItems() as $v) {
                         $sublinks .= $v->render();
                     }

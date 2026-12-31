@@ -56,6 +56,35 @@ final class SettingsTest extends TestCase
         $this->assertSame('2', $settings->getSetting('x'));
     }
 
+    public function testExtendedSettingsStartWithTheShippedTexts(): void
+    {
+        \Lotgd\MySQL\Database::$settings_extended_table = [];
+        $settings = new Settings('settings_extended');
+
+        $this->assertStringContainsString('{validationid}', $settings->getSetting('verificationmailtext'));
+        $this->assertSame('', $settings->getSetting('unknown'));
+    }
+
+    public function testAnEmptyExtendedTextFallsBackToTheShippedOne(): void
+    {
+        \Lotgd\MySQL\Database::$settings_extended_table = [
+            'verificationmailtext' => '',
+            'verificationmailsubject' => 'Mine',
+        ];
+        $settings = new Settings('settings_extended');
+
+        $this->assertStringContainsString('{validationid}', $settings->getSetting('verificationmailtext'));
+        $this->assertStringContainsString('{validationid}', $settings->getArray()['verificationmailtext']);
+        $this->assertSame('Mine', $settings->getSetting('verificationmailsubject'));
+    }
+
+    public function testOrdinarySettingsGetNoShippedText(): void
+    {
+        \Lotgd\MySQL\Database::$settings_table = ['verificationmailtext' => ''];
+
+        $this->assertSame('', (new Settings('settings'))->getSetting('verificationmailtext'));
+    }
+
     public function testLoadSettingsHandlesMissingTable(): void
     {
         \Lotgd\MySQL\Database::$tableExists = false;

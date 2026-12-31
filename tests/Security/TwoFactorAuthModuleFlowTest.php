@@ -87,7 +87,7 @@ namespace Lotgd\Tests\Security {
 
         protected function tearDown(): void
         {
-            unset($GLOBALS['twofactorauth_test_install_secret']);
+            unset($GLOBALS['twofactorauth_test_install_secret'], $GLOBALS['twofactorauth_test_mail_transport']);
 
             parent::tearDown();
         }
@@ -639,9 +639,80 @@ namespace Lotgd\Tests\Security {
                 'resume a second time' => ['twofactorauth', 'resume', 0, '', false],
                 'challenge without a login' => ['twofactorauth', 'challenge', 0, '', false],
                 'setup while pending' => ['twofactorauth', 'setup', 1, $snapshot, false],
+                'recovery link while pending' => ['twofactorauth', 'confirm_disable', 1, $snapshot, true],
+                'recovery link without a login' => ['twofactorauth', 'confirm_disable', 0, '', false],
                 'recovery mail while pending' => ['twofactorauth', 'disable_email', 1, $snapshot, false],
                 'another module while pending' => ['cities', 'verify', 1, $snapshot, false],
             ];
+        }
+
+        /**
+         * The whole recovery: the mailed address is absolute, passes the
+         * challenge's lock in a later login, and turns every factor off.
+         */
+        public function testTheMailedRecoveryLinkTurnsTwoFactorOff(): void
+        {
+            global $session;
+
+            $mails = [];
+            $GLOBALS['twofactorauth_test_mail_transport'] = static function (array $to, string $body) use (&$mails): bool {
+                $mails[] = [$to, $body];
+
+                return true;
+            };
+            \Lotgd\Settings::setInstance(new \Lotgd\Tests\Stubs\DummySettings([
+                'serverurl' => 'https://game.example/',
+                'gameadminemail' => 'admin@game.example',
+            ]));
+            $GLOBALS['settings'] = \Lotgd\Settings::getInstance();
+            $session['user']['login'] = 'player';
+            $session['user']['emailaddress'] = 'player@example.test';
+            $GLOBALS['twofactorauth_test_settings']['disable_link_ttl_minutes'] = 15;
+            $GLOBALS['twofactorauth_test_prefs']['pending_challenge'] = 1;
+
+            twofactorauth_handle_disable_via_email(Output::getInstance());
+            // A second request right away sends nothing.
+            twofactorauth_handle_disable_via_email(Output::getInstance());
+
+            self::assertCount(1, $mails);
+            self::assertSame(['player@example.test' => 'player'], $mails[0][0]);
+            self::assertSame(1, preg_match('~https://game\.example/(runmodule\.php\S+)~', $mails[0][1], $match));
+
+            // The player logs out and in again before opening the link.
+            twofactorauth_dohook('player-logout', []);
+            $GLOBALS['twofactorauth_test_prefs']['pending_challenge'] = 1;
+            $_SERVER['REQUEST_URI'] = '/' . $match[1];
+            parse_str((string) parse_url($match[1], PHP_URL_QUERY), $_GET);
+
+            twofactorauth_dohook('everyhit', []);
+            self::assertTrue(twofactorauth_getmoduleinfo()['override_forced_nav']);
+
+            $GLOBALS['twofactorauth_test_prefs']['passkeys_enabled'] = 1;
+            twofactorauth_handle_disable_confirmation(Output::getInstance());
+
+            self::assertSame(0, $GLOBALS['twofactorauth_test_prefs']['enabled']);
+            self::assertSame(0, $GLOBALS['twofactorauth_test_prefs']['passkeys_enabled']);
+            self::assertSame(0, $GLOBALS['twofactorauth_test_prefs']['pending_challenge']);
+            $deletes = array_filter(
+                \Lotgd\MySQL\Database::getDoctrineConnection()->executeStatements,
+                static fn (array $statement): bool => str_starts_with($statement['sql'], 'DELETE FROM')
+                    && str_contains($statement['sql'], 'twofactorauth_passkeys')
+            );
+            self::assertNotEmpty($deletes);
+        }
+
+        public function testAForgedRecoveryLinkChangesNothing(): void
+        {
+            global $session;
+
+            $session['user']['emailaddress'] = 'player@example.test';
+            $GLOBALS['twofactorauth_test_prefs']['pending_challenge'] = 1;
+            $_GET = ['module' => 'twofactorauth', 'op' => 'confirm_disable', 'token' => 'forged.token'];
+
+            twofactorauth_handle_disable_confirmation(Output::getInstance());
+
+            self::assertSame(1, $GLOBALS['twofactorauth_test_prefs']['enabled']);
+            self::assertSame(1, $GLOBALS['twofactorauth_test_prefs']['pending_challenge']);
         }
 
         /**

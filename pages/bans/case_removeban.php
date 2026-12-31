@@ -15,7 +15,7 @@ $output = Output::getInstance();
 $conn = Database::getDoctrineConnection();
 $banTable = Database::prefix('bans');
 
-$deleteNow = date('Y-m-d H:m:s');
+$deleteNow = date('Y-m-d H:i:s');
 $conn->executeStatement(
     "DELETE FROM $banTable WHERE banexpire < :now AND banexpire < :max",
     [

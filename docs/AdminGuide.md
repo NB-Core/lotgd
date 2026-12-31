@@ -81,7 +81,7 @@ open) and *Quit to the heavens* (log out). Every value you can configure is desc
 | Core News | `corenews.php` | `SU_MEGAUSER` | [Version check](#version-check) |
 | Global User Functions | `globaluserfunctions.php` | `SU_MEGAUSER` | One action: reset the dragon points of **all** players |
 | Debug Analysis | `debug.php` | `SU_EDIT_CONFIG` | Runtimes collected while `debug` is on |
-| Referring URLs | `referers.php` | `SU_EDIT_CONFIG` | Sites players came from. Opening it deletes rows older than `expirecontent` days (with 0: all). |
+| Referring URLs | `referers.php` | `SU_EDIT_CONFIG` | Sites players came from. Opening it deletes rows older than `expirecontent` days (with 0: none). |
 | Stats | `stats.php` | `SU_EDIT_CONFIG` | Totals, top player referrers, logon graph |
 | Game Log | `gamelog.php` | `SU_EDIT_CONFIG` | [Logs](#where-each-kind-of-message-goes); 500 rows per page, filter by category and severity |
 | View Log Files | `logviewer.php` | `SU_EDIT_CONFIG` | `*.log` files in `logs/` and the installer log |
@@ -226,8 +226,8 @@ and forces the database optimization; the second argument has an effect only wit
 daily reset on every run, so do not schedule it more often than once per game day.
 
 With the setting `newdaycron` on, bit `1` does not clean up by itself, so include bits `2`, `4` and `8`. With it off,
-the first page view of a new game day runs the maintenance. Note that any run of `cron.php`, whatever the mask,
-marks the day's server new day as done: with `newdaycron` off, a frequent cron job stops the built-in maintenance.
+the first page view of a new game day runs the maintenance. A run with bit `1` marks the day's server new day as
+done, so the first page view does not repeat it; runs without that bit leave it alone.
 
 Every routine writes its activity to the Game Log (`gamelog.php`, available from the Superuser
 navigation). Review that log after a cron run to confirm each maintenance step completed; bootstrap

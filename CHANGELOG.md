@@ -25,6 +25,21 @@ Everything below covers the path from 1.3.2 through the 2.0 release candidates a
 
 ### Fixed
 
+- The recovery link of the two-factor challenge works. It goes to the account's e-mail address with the full address of the game (`serverurl`), can be opened while the challenge waits, and also removes passkeys. `twofactorauth` is version 1.0.3.
+- Account verification, password reset, expiry and new-mail messages were empty on new installations: the shipped texts were never loaded. A missing or empty text now falls back to them. The notes in the form name the placeholders that are really replaced, and `` `n `` is a line break in the expiry notice too.
+- *Notify the user how many days before expiration* (`expirenotificationdays`) had no effect. No notice is sent when old accounts never expire.
+- A ban of duration 0 entered from the user editor is permanent instead of over at once.
+- *One account per email address* turns on *Require users to enter/validate their email address* when the settings are saved, as intended. Where it is already on without them, the next save of the form turns them on.
+- `oldmail` = 0 keeps mail, and `expirecontent` = 0 keeps referrers, instead of deleting all of them.
+- Slumming reads `multislummax`; groups were reduced by up to `multibasemax` creatures. Check the value in *Game Settings*: it had no effect so far, and with 0 slumming no longer makes groups smaller.
+- `Nav::blockNav()` and `Nav::unblockNav()` with a prefix no longer fail when an opposite prefix entry exists. Headlines and subheaders added with `$translate = false` are not translated, and subheaders escape HTML like headlines.
+- `php bin/doctrine migrations:migrate` applies the table prefix (`DB_PREFIX`).
+- `cron.php` marks the day's reset as done only when it performs it (bit 1). A frequent run for the realtime relay suppressed the reset by the first page view.
+- Forms: an unchecked `checkbox` is saved, and a `radio` or `checklist` option with the value `0` no longer ends the list.
+- Modules: a preference created by `increment_module_pref()` read double until the next page, `increment_module_objpref()` by 0 could fail, and activating or deactivating a module takes effect on its events at once.
+- Hooks: `clan-setrank` with `handled` also stops a removal, `clan-delete` also fires when character deletion disbands a clan, and `notifyuserprefchange` names the module.
+- Viewing a petition that names no abusive player no longer looks for one in its text.
+
 - Two-factor login could end in a loop: when the browser requested another page while the challenge was open (the Message of the Day, mail, a second tab), a passkey led to "your navigation is broken", from there back to the challenge, and that page offered only the logout. A token was refused once. The challenge's own steps now work whatever else the browser requested, and a challenge already passed takes the player on.
 - After sleeping in a room at the inn, the next login showed "Your Navs Are Corrupted" instead of the inn.
 - A player who took a room at the inn stayed in the lists of players online until those expired, and modules did not get the `player-logout` hook. Modules that log a player out themselves can call `Lotgd\Accounts::logOut()`.

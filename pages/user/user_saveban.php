@@ -31,7 +31,7 @@ if ($type === "ip") {
 $durationInput = (int) Http::post('duration');
 
 if ($durationInput === 0) {
-    $duration = DATETIME_DATEMIN;
+    $duration = DATETIME_DATEMAX;
 } else {
     $duration = date('Y-m-d', strtotime(sprintf('+%d days', $durationInput)));
 }

@@ -76,6 +76,7 @@ class ModuleManager
         if (Installer::install($module)) {
             DataCache::getInstance()->massinvalidate('hook');
             DataCache::getInstance()->massinvalidate('module-prepare');
+        DataCache::getInstance()->massinvalidate('event-');
             GameLog::log(
                 "Module {$module} installed",
                 GameLog::CATEGORY_MODULES,
@@ -100,6 +101,7 @@ class ModuleManager
         if (Installer::uninstall($module)) {
             DataCache::getInstance()->massinvalidate('hook');
             DataCache::getInstance()->massinvalidate('module-prepare');
+        DataCache::getInstance()->massinvalidate('event-');
             DataCache::getInstance()->invalidatedatacache("inject-$module");
             GameLog::log(
                 "Module {$module} uninstalled",
@@ -124,6 +126,7 @@ class ModuleManager
         DataCache::getInstance()->invalidatedatacache("inject-$module");
         DataCache::getInstance()->massinvalidate('hook');
         DataCache::getInstance()->massinvalidate('module-prepare');
+        DataCache::getInstance()->massinvalidate('event-');
         Modules::inject($module, true);
 
         if ($res) {
@@ -147,6 +150,7 @@ class ModuleManager
         $res = Installer::deactivate($module);
         DataCache::getInstance()->invalidatedatacache("inject-$module");
         DataCache::getInstance()->massinvalidate('module-prepare');
+        DataCache::getInstance()->massinvalidate('event-');
 
         if ($res) {
             GameLog::log(
@@ -183,6 +187,7 @@ class ModuleManager
         DataCache::getInstance()->invalidatedatacache("inject-$module");
         DataCache::getInstance()->massinvalidate('hook');
         DataCache::getInstance()->massinvalidate('module-prepare');
+        DataCache::getInstance()->massinvalidate('event-');
         Modules::inject($module, true);
         GameLog::log(
             "Module {$module} reinstalled",
@@ -203,6 +208,7 @@ class ModuleManager
         if (Installer::forceUninstall($module)) {
             DataCache::getInstance()->massinvalidate('hook');
             DataCache::getInstance()->massinvalidate('module-prepare');
+        DataCache::getInstance()->massinvalidate('event-');
             DataCache::getInstance()->invalidatedatacache("inject-$module");
             GameLog::log(
                 "Module {$module} force-uninstalled",

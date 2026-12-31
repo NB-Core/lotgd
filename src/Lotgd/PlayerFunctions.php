@@ -93,6 +93,7 @@ class PlayerFunctions
                         $session['user']['acctid'] ?? 0
                     );
                 } else {
+                    HookHandler::hook('clan-delete', ['clanid' => $cid]);
                     $connection->executeStatement(
                         'DELETE FROM ' . Database::prefix('clans') . ' WHERE clanid = :clanid',
                         ['clanid' => $cid],
@@ -290,6 +291,9 @@ class PlayerFunctions
                 ['acctid' => ParameterType::INTEGER]
             );
             $row = Database::fetchAssoc($result);
+            if (!$row) {
+                return false;
+            }
             $row = HookHandler::hook('is-player-online', $row);
             if (!$row) {
                 return false;

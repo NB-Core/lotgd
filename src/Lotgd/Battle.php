@@ -429,7 +429,7 @@ class Battle
         if ($row !== false) {
             $taunt = $row['taunt'];
         } else {
-            $taunt = "`5\"`6{badgyuname}'s mother wears combat boots`5\", screams {goodguyname}.";
+            $taunt = "`5\"`6{badguyname}'s mother wears combat boots`5\", screams {goodguyname}.";
         }
 
         return Substitute::apply($taunt);
@@ -449,7 +449,7 @@ class Battle
         if ($row !== false) {
             $taunt = $row['taunt'];
         } else {
-            $taunt = "`5\"`6{badgyuname}'s mother wears combat boots`5\", screams {goodguyname}.";
+            $taunt = "`5\"`6{badguyname}'s mother wears combat boots`5\", screams {goodguyname}.";
         }
 
         $taunt = Substitute::applyArray($taunt);

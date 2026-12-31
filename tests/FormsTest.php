@@ -32,6 +32,28 @@ final class FormsTest extends TestCase
         $this->assertStringNotContainsString('checked', $output);
     }
 
+    public function testAnUncheckedCheckboxIsSentAsOff(): void
+    {
+        Forms::showForm(['flag' => 'Flag,checkbox'], ['flag' => 1]);
+        $output = Output::getInstance()->getRawOutput();
+
+        $off = strpos($output, "type='hidden' name='flag' value='0'");
+        $box = strpos($output, "type='checkbox' name='flag'");
+        $this->assertIsInt($off);
+        $this->assertIsInt($box);
+        // The last value of a name counts, so the box has to follow.
+        $this->assertLessThan($box, $off);
+    }
+
+    public function testAnOptionWithTheValueZeroDoesNotEndTheList(): void
+    {
+        Forms::showForm(['pick' => 'Pick,radio,0,Never,1,Always'], ['pick' => '0']);
+        $output = Output::getInstance()->getRawOutput();
+
+        $this->assertStringContainsString("name='pick' value='0' checked", $output);
+        $this->assertStringContainsString("name='pick' value='1'", $output);
+    }
+
     public function testThemeFieldSkipsInvalidDirectories(): void
     {
         $base = dirname(__DIR__) . '/templates_twig';
