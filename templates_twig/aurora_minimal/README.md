@@ -9,11 +9,13 @@ Aurora Minimal is a pared-down variant of the Aurora skin designed for deploymen
 
 ## Installation
 1. Copy the `aurora_minimal` directory into your `templates_twig` folder if it is not already present.
-2. Clear any cached Twig templates in your LotGD installation to ensure the new skin is detected. Depending on your setup this may involve deleting the `/templates_c` directory or running your cache-clear command.
+2. The skin is found by its directory; no cache has to be cleared. After editing its files in production
+   (`APP_ENV=production`), delete the `twig/` directory below the data cache path.
 
 ## Selecting the skin
 1. Log in to your game as an administrator.
-2. Navigate to the "Game Settings" or "Template" configuration section (location varies with your core version).
-3. Choose **Aurora Minimal** from the list of available Twig templates and save your changes.
+2. Open the game settings (`configuration.php`) and set the default template (`defaultskin`) to **Aurora Minimal**.
+3. Save.
 
-The site will update immediately after saving. If players have personal template overrides, remind them to switch to *Aurora Minimal* from their preferences screen.
+This changes the skin for players who have not chosen one. A player with a choice of their own keeps it until they
+pick another in the preferences or on the home page.

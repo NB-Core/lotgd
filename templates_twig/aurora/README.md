@@ -1,16 +1,17 @@
 # Aurora Twig Theme
 
 This theme blends the structure of `puritanic_ai` with a modern color palette.
-Image assets are not included in the repository. When deploying, place the
-following files into `templates_twig/aurora/assets/`:
+The image assets the skin uses are included in `templates_twig/aurora/assets/`:
 
-- `header-bg.png`
-- `nav-top.png`
-- `nav-bottom.png`
+- `page-bg-q80.webp` (and `page-bg.png`)
 - `title-logo.png`
-- `login-hero.jpg`
+- `nav-top.png`, `nav-bottom.png`
+- `mail.png`
+- `login-hero.png`
 
-Add any additional icons in the same directory if you design them later.
+`assets/_raw_files_if_you_want_to_edit/` holds source and alternative versions of the images; the skin does not
+load them. To use your own artwork, replace the files and keep the names. Some backgrounds come from
+`templates/images/`.
 
 # Usage
 

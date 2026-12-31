@@ -13,10 +13,19 @@ test game, never at a live one.
 
 ## What you need
 
-- A copy of the game, installed on its own database, served by PHP:
+- A MariaDB or MySQL database for the test game. The default
+  `LOTGD_E2E_DB_CMD` expects a container named `lotgd-e2e-db` with a MariaDB
+  client, database and user `lotgd`, password `lotgdpw`. Any other database
+  works if you set the variable.
+- A copy of the game, installed on that database without a table prefix (the
+  suites' SQL names the tables directly), served by PHP. `bin/install` takes
+  the database from the environment:
   ```sh
-  php bin/install --admin=Admin --password-stdin <<< 'AdminPass123!'
+  MYSQL_HOST=127.0.0.1 MYSQL_USER=lotgd MYSQL_PASSWORD=lotgdpw MYSQL_DATABASE=lotgd \
+    php bin/install --admin=Admin --password-stdin <<< 'AdminPass123!'
   ```
+- The `php` command and Bash on the machine that runs the suites (some suites
+  call PHP helpers, `run.sh` is a Bash script).
   With the module suites (`modules`, `keys`, `dweditor`, `dwtypes`), the
   dwellings modules from NB-Core/modules (`dwellings`, `dwshacks`, `cityprefs`
   and their folders) must be in its `modules/` and installed.
@@ -44,7 +53,19 @@ test game, never at a live one.
 | `LOTGD_E2E_DB_CMD` | `docker exec -i lotgd-e2e-db mariadb -N -ulotgd -plotgdpw lotgd` | A command that runs SQL from standard input against the game's database, one value per line |
 | `LOTGD_E2E_PASSWORD` | `AdminPass123!` | The test accounts' password |
 | `LOTGD_E2E_CHROMIUM` | `/opt/pw-browsers/chromium` if it exists | Chromium to launch |
-| `LOTGD_E2E_OUT` | `tools/e2e/results/` | Logs, screenshots and `results.tsv` |
+| `LOTGD_E2E_OUT` | `tools/e2e/results/` | Logs, screenshots and `results.tsv` (screenshots in `shots/`) |
+
+Variables of single suites. `run.sh` sets `SKIN`, `TRANSPORT` and `OUT` itself;
+set them by hand when you run one suite with `node`:
+
+| Variable | Default | What |
+| --- | --- | --- |
+| `SKIN` | depends on the suite | `twig:<name>`, `legacy:<name>.htm` or `<name>.htm` |
+| `TRANSPORT` | depends on the suite | `poll` or `sse` |
+| `MODE` | `sse` | `chat` only: `sse`, `poll` or `ajax` (no realtime) |
+| `OUT` | `.` | Where a suite writes its screenshots |
+| `GAME` | this checkout | Used if `LOTGD_E2E_GAME` is not set |
+| `KEEP` | none | `extras` only: when set, keep the accounts and grants it created |
 
 The test accounts are `Admin` (1), `offe2e` (385) and `appe2e` (386); some
 suites create more (`sleepere2e`, `duele2e`, …) and remove them again.
@@ -54,14 +75,15 @@ suites create more (`sleepere2e`, `duele2e`, …) and remove them again.
 ```sh
 tools/e2e/run.sh                      # everything; skin-dependent suites on Aurora and jade
 tools/e2e/run.sh town fights          # some suites
-tools/e2e/run.sh --skins all forms    # one suite on all ten skins
+tools/e2e/run.sh --skins all forms    # one suite on all ten skins (also: default, twig, legacy)
 node tools/e2e/overlay.js             # one suite by hand (no reset)
 ```
 
 `run.sh` resets what one suite can leave for the next (`reset.sql`) before
 each run and puts the game settings back after it (a copy in the table
 `e2e_settings_saved`, also on Ctrl-C, and on the next start if a run was cut
-off). It prints a line per run, lists the failed runs at the end and exits
+off). It also empties `data_cache/` in the game directory before each run, if
+there is one, and ends a run after 15 minutes. It prints a line per run, lists the failed runs at the end and exits
 non-zero if any failed. Every suite prints `PASS`/`FAIL` lines and a total.
 
 Time on a 4-core machine: one suite 1–5 minutes; everything on Aurora and jade

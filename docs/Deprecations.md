@@ -70,6 +70,11 @@ This project aims to preserve legacy compatibility while moving to a modern stac
   - Replacement: `Lotgd\PlayerSearch::legacyLookup()` and other `PlayerSearch` helpers
   - Migration: Inject or instantiate `PlayerSearch` directly and call `legacyLookup()` (or a more specific finder), removing usage of the legacy array/SQL wrapper.
 
+- `Lotgd\PageParts::pageHeader()`, `pageFooter()`, `popupHeader()` and `popupFooter()`
+  - Status: Deprecated wrappers, still supported in 2.x
+  - Replacement: `Lotgd\Page\Header::pageHeader()` / `popupHeader()` and `Lotgd\Page\Footer::pageFooter()` / `popupFooter()` (same arguments)
+  - Migration: Rename the calls. The global functions `page_header()`, `page_footer()`, `popup_header()` and `popup_footer()` in `lib/pageparts.php` already use the new classes.
+
 - `Lotgd\Translator::tlbuttonClear()`
   - Status: Deprecated in 2.0.4, still supported in 2.x
   - Replacement: `Lotgd\Translator::clearButton()` (identical behaviour)
@@ -92,7 +97,7 @@ This project aims to preserve legacy compatibility while moving to a modern stac
 ### Upgrade Guidance (1.3.x → 2.0)
 
 See `UPGRADING.md` for the full process. Key points:
-- Require PHP 8.3+, install via Composer, run legacy upgrade then Doctrine migrations.
+- Require PHP 8.3+ (production dependencies are committed in `vendor/`, so Composer is not needed), run the legacy upgrade, then the Doctrine migrations.
 - Enable data cache with a writable `DB_DATACACHEPATH`; Twig caches to `<path>/twig` when writable.
 - zlib output compression defaults on when the extension is present.
 

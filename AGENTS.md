@@ -118,7 +118,7 @@ These rules apply to all directories unless a more specific file overrides them.
 
 ### Navigation Ordering
 
-To keep menus consistent across core pages, modules, and events, follow this order when building navigation with `addnav()` (wrapper in `lib/addnav.php`; modern code may use `AddNav::add`):
+To keep menus consistent across core pages, modules, and events, follow this order when building navigation with `addnav()` (wrapper in `lib/nav.php`; modern code may use `Lotgd\Nav::add()`):
 
 - **Top headline**: usually "Navigation"
 - **Back to Village/Forest/etc.**: include when applicable (`Lotgd\Nav\SuperuserNav::render()`, `Lotgd\Nav\VillageNav::render()` etc.)

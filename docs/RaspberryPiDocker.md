@@ -54,9 +54,11 @@ this guide says `--no-build`.
 docker compose pull web
 docker compose up -d --no-build
 docker compose exec -T --user www-data web php bin/install --admin=YourName
+docker compose restart web
 ```
 
-The last command installs the game and creates your administrator account. It
+The restart removes `installer.php` from the fresh container; until then the
+game only shows a "Major Security Risk" page. The `bin/install` command installs the game and creates your administrator account. It
 prints the account's password once, so copy it now. The details, including how
 to choose the password yourself, are in
 [Installing from the command line](Docker.md#installing-from-the-command-line).
@@ -89,6 +91,11 @@ docker compose logs -f web db
 docker compose pull web && docker compose up -d --no-build   # update the image
 docker compose exec web sh         # diagnostic shell
 ```
+
+Ports, volumes, health checks and all environment variables are listed in
+[Services, ports and volumes](Docker.md#services-ports-and-volumes) and
+[Environment variables](Docker.md#environment-variables). No cron job is needed;
+see [Scheduled tasks](Docker.md#scheduled-tasks-cron) if you want one.
 
 Back up the `db_data` and `lotgd_state` volumes together. The latter contains
 `dbconnect.php`, installer logs, and the completion marker; deleting it can

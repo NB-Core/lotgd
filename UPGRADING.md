@@ -19,7 +19,8 @@ The 2.0 line introduces major architectural changes (Composer, PSR-4, Doctrine, 
 - Database: MySQL 8.x or MariaDB 10.6+ recommended.  
 - Composer installed (`composer --version`).
 - A writable cache directory (for Twig templates and async operations).
-- CLI access to run Doctrine migrations.
+- CLI access is optional: the installer and the automatic upgrade apply the
+  Doctrine migrations without it (see [Updates within 2.x no longer need the installer](#updates-within-2x-no-longer-need-the-installer)).
 
 ---
 
@@ -31,7 +32,8 @@ Before doing anything:
   ```bash
   mysqldump -u user -p dbname > backup.sql
   ```
-- Copy your `public/` (or `htdocs/`) files and `config` directory.
+- Copy your `public/` (or `htdocs/`) files, including `dbconnect.php` and the
+  `config` directory.
 - Ensure you can roll back if something goes wrong.
 
 ---
@@ -39,7 +41,7 @@ Before doing anything:
 ## 3. Update Codebase
 
 1. Replace your old code with the new release (download or `git pull`). On shared webspace without a command line, follow [Updating later](docs/InstallWebspace.md#updating-later) instead of the Composer and CLI steps below.  
-2. Keep your `config` folder (but update as noted below).  
+2. Keep your `dbconnect.php` and `config` folder (but update as noted below).  
 3. Run `composer install` to pull required dependencies.
 
 ### Module hook cache cleanup
@@ -51,7 +53,40 @@ Previously, removed registrations could remain in cached lists until expiry.
 writes do, so prefixes such as `module_prepare` also remove their on-disk
 entries. No module API changes or manual hook deletion are required.
 
-### Experience Bar rounding
+### Updates after 2.0.9
+
+The changes below came after the version number moved to 2.0.9. They add no
+migration and no setting. Replace the code as usual, with all files: the new
+file `src/Lotgd/Modules/FailureGuard.php` is needed.
+
+- **A module that throws no longer ends the page** when it does so in a hook, an
+  event or an event's chance. The module is left out; the text it added and its
+  changes to the player are taken back (what it already wrote to the database
+  stays), and players see one line naming the module. Those who may see error
+  details (megausers, or everyone with `show_error_details`) also see the error
+  and backtrace. It goes to PHP's error log and, with `notify_on_error`, by mail,
+  so keep an eye on the log: a broken module can now stay unnoticed by players.
+  The page still ends for the hooks in
+  `Lotgd\Modules\FailureGuard::CRITICAL_HOOKS` (login, two-factor, mutes and
+  others), inside a database transaction and on a module's own page
+  (`runmodule.php`). Details: [docs/Hooks.md](docs/Hooks.md#when-a-module-throws).
+- **Module authors: logout.** A module that logs a player out itself calls
+  `Lotgd\Accounts::logOut($acctid)` while the session user is still logged in.
+  It takes the player off the online lists and runs `player-logout`, which now
+  also fires when a player takes a room at the inn.
+- **Module authors: redirects in async requests.** `Redirect::redirect()` in a
+  request to `async/process.php` or `async/stream.php` answers HTTP 409 with
+  JSON (`{"status":"error","error":"redirect","location":"..."}`) and saves
+  nothing. An `everyhit` hook that redirects meets this on every async call.
+- **Two-factor login.** The `twofactorauth` module is now version 1.0.1; the
+  steps of an open challenge work whatever else the browser requests.
+- **Live duels** also require `encounter_rounds` in InnoDB, and Aria no longer
+  counts as transactional (see *InnoDB* under
+  [Live features (reactive core)](#live-features-reactive-core)).
+- **Creatures make no power attacks against a level-1 player.**
+  `forestpowerattackchance` is otherwise drawn once per exchange of blows.
+
+#### Experience Bar rounding
 
 The bundled Experience Bar now rounds the remaining experience share up, so its
 filled width reaches 100% only when the required XP has been earned. Previously
@@ -63,7 +98,8 @@ missing. No data migration or settings changes are required.
 1. Replace the code and run `composer install`, as for every update (step 3 above).
 2. Open any page: the migrations of 2.0.9 run automatically, as described under
    [Updates within 2.x no longer need the installer](#updates-within-2x-no-longer-need-the-installer).
-   `php bin/doctrine migrations:migrate` does the same from the command line.
+   `php bin/doctrine migrations:migrate` does the same from the command line, but only without a table prefix
+   (`DB_PREFIX`); see [Doctrine.md](docs/Doctrine.md#command-line).
 3. Run `php bin/modules-refresh` once, so modules are refreshed before players arrive
    (Docker: `docker compose exec -T --user www-data web php bin/modules-refresh`).
 4. Nothing else changes until you turn something on. *Game Settings* opens with the table **Live
@@ -404,8 +440,8 @@ still have MyISAM or Aria tables, and the feature then stays off and the *Live f
 `SELECT TABLE_NAME, ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE();` and convert with, for
 example, `ALTER TABLE accounts ENGINE=InnoDB;`.
 
-**Cron.** Add bit 16 to the `cron.php` call (for example `php cron.php 31`): it relays events an interrupted
-request left behind. Events are relayed right after each change anyway. The daily cleanup removes old
+**Cron.** If a daily cron job runs `cron.php`, add bit 16 (`php cron.php 31` instead of `15`): it relays events an
+interrupted request left behind. Do not run a mask with bit 1 more often than once per game day; it performs the daily reset. Events are relayed right after each change anyway. The daily cleanup removes old
 `action_log`, event, presence and encounter rows; a decided duel keeps one small row for the duel record.
 
 **Files and endpoints.** Upload `assets/` with the rest (htmx 2.0.11 ships in `assets/vendor/htmx/`). Every async
@@ -540,7 +576,7 @@ These apply whatever the live settings are:
 
 If you are coming directly from **1.3.2** (or earlier 1.x):
 
-1. Visit `/installer/` in the browser.
+1. Open `installer.php` in the browser.
 2. Run the **legacy upgrade** script.  
    - This brings your schema in line with the pre-Doctrine format.  
    - It also fixes historical issues (prefixes, indexes, null defaults).
@@ -567,6 +603,10 @@ Once the legacy upgrade is complete:
    supply `--configuration` and `--db-configuration` flags with the appropriate
    locations.
 3. This will apply all new **2.x schema changes**.
+
+With a table prefix (`DB_PREFIX`), skip this command and let the first page
+request apply the migrations: the command line does not know the prefix, see
+[Doctrine.md](docs/Doctrine.md#command-line).
 4. Watch for any DB prefix issues — these are now supported and should migrate correctly.
 
 
@@ -592,7 +632,7 @@ you can complete the upgrade purely from the command line:
    ```bash
    composer install --no-dev --optimize-autoloader
    ```
-3. Execute the Doctrine migrations:
+3. Execute the Doctrine migrations (not with a table prefix; step 4 does it then):
    ```bash
    php bin/doctrine migrations:migrate
    ```
@@ -645,7 +685,7 @@ modules.
 
 - **Async (Ajax)**  
   - Config is in `config/async.settings.php`.  
-  - Default rate limit: ~1 request/second.  
+  - Default rate limit: one request per second for each call (handler) and session (`ajax_rate_limit_seconds`).  
   - Requests beyond this return HTTP 429. Adjust if needed.
   - **New: `csrf_mode`** — `off`, `log` (new default) or `enforce`. The async
     endpoint now issues a per-session CSRF token and expects it back in an
@@ -684,8 +724,8 @@ modules.
     session timed out keeps polling with the token inlined into the page it came
     from, and a bare POST to the endpoint carries no token at all. Neither says
     anything about whether the transport works.
-  - Gameplay is unaffected in every mode: async carries commentary, mail and
-    timeout polling, never a game action.
+  - Since the live features, async calls also carry game actions: with
+    `live_encounters` on, a duel round's choice goes through `async/process.php`.
 
 - **Async client assets**
   - The async browser client is no longer fetched from `cdn.jsdelivr.net`. It
@@ -697,8 +737,8 @@ modules.
 
 - **Mail**  
   - Uses **PHPMailer** via Composer.  
-  - Check your SMTP settings in `config/config.php`.  
-  - `mail()` fallback is no longer recommended.
+  - Check your SMTP settings in *Game Settings* (the `gamemail*` settings: host, user name, password, SMTP authentication, security mechanism and port).  
+  - Without an SMTP password the game sends through the server's `sendmail`.
 
 - **Templates**  
   - **Twig** is now the default.  
@@ -1179,7 +1219,7 @@ modules.
   - Custom repositories must continue to extend `EntityRepository` and should be fetched via `getRepository(Fully\Qualified\Entity::class)`; string shorthand is no longer supported.
   - Table prefix subscribers need to prefix both primary tables and join tables using the new mapping object structures.
 - **PHP 8.3**: Old PHP 7.x-style code (e.g., deprecated array/string operations) will break.
-- **Async**: All Ajax endpoints rewritten to use Jaxon.
+- **Async**: All Ajax endpoints were rewritten. They used Jaxon at first; all calls now go to `async/process.php` without it (see *Live features (reactive core)* above).
 - **Two-factor auth key derivation**:
   - The `twofactorauth` module now derives its crypto key from installation-secret material stored in the main settings table (`twofactorauth_key_material`) instead of only `serverurl` and `gameadminemail`.
   - Existing installs keep a compatibility window: encrypted TOTP secrets and signed disable links are still accepted with the legacy key and TOTP secrets are re-encrypted with the new key after a successful verification.
@@ -1317,9 +1357,10 @@ As of this policy, static QA enforcement runs during `composer static` and fails
 - Test **installer logs** for warnings.  
 - Check **LoGDnet integration** (settings updated).  
 - Verify **email sending** works.  
-- Clear and rewarm the Twig cache:  
+- Clear and rewarm the Twig cache, the `twig/` directory inside the data cache
+  directory (`DB_DATACACHEPATH` in `dbconnect.php`):  
   ```bash
-  rm -rf var/cache/*
+  rm -rf /path/to/cache/twig
   ```
 - Run your site and verify:
   - Login works  

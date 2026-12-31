@@ -89,8 +89,10 @@ Step-by-step guides for template authors: `templates_twig/README.md` and `templa
 ## Phase 2 – as built
 
 Switched on by the game setting `partial_render` (off by default) **and** the
-player's preference `partialrender`. Everything below only applies to such a
-player on a skin with regions; everyone else gets exactly the game of before.
+player's preference `partialrender` (a player who never chose gets
+`partial_render_default`, on). Everything below only applies to such a
+logged-in player on a skin with regions; everyone else, visitors included,
+gets exactly the game of before.
 
 - **Allow-list** (`Lotgd\Page\PartialMode::ALLOWLIST`, script → method →
   `op`): `village.php`, `forest.php` and `inn.php` without `op`, by GET.
@@ -120,6 +122,9 @@ player on a skin with regions; everyone else gets exactly the game of before.
   as a page change. The bank's focus scripts and the bartender's are `autofocus` now, which
   the partial client applies after a swap; the clan detail editor folds with
   `<details>`.
+  The duelling ground (`encounter.php`, `op` empty or `view`; `op=watch` loads
+  in full) and the hall of fame's duel list (`hof.php?op=duels`) are on the
+  list too. `PartialMode::ALLOWLIST` is the exact list per script and method.
   Commentary paging and refresh links carry no `op` and swap in too; a
   comment is posted over the async endpoint (*Live commentary*).
 - **Forms** post in place where the allow-list names them under `POST`:
@@ -219,7 +224,11 @@ player on a skin with regions; everyone else gets exactly the game of before.
   setting). A form marked `data-lotgd-min-password` checks the length of its
   new password before it is sent, as the preferences' inline
   `validatePrefs()` did (which looked for an id the field does not have);
-  the server checks again.
+  the server checks again. The same script makes a table marked by
+  `Forms::dataTableAttributes($options)` sortable and searchable (jQuery and
+  DataTables are loaded the first time a page shows one; without them the
+  table stays as written), and lets an `<input data-lotgd-select-all>` in a
+  table's header tick every box of its body.
 - **Page revision**: `accounts.page_revision` (migration
   `Version20261020000001`). `ForcedNavigation` claims it with
   `UPDATE … SET page_revision = page_revision + 1, allowednavs = '' WHERE acctid = :id AND page_revision = :loaded`
@@ -247,8 +256,13 @@ player on a skin with regions; everyone else gets exactly the game of before.
   takes a top-level title, and page content may leave elements open), then
   the content region, then every other region as an `hx-swap-oob` element
   addressed by `[data-lotgd-region=…]`. Headers `X-Lotgd-Partial: 1`,
-  `X-Lotgd-Page-Revision`, `Vary` (above), and for AJAX players
-  `X-Lotgd-Async-State` (below).
+  `X-Lotgd-Page-Revision`, `X-Lotgd-Partial-Forms` (above),
+  `X-Lotgd-Region-Versions` (JSON, when realtime runs for the player: the
+  versions of the regions swapped in, so the client neither fetches them again
+  nor lets an older fetch replace them), `Vary` (above), and for AJAX players
+  `X-Lotgd-Async-State` (below). The request headers the game reads are
+  `HX-Request`, `X-Lotgd-Client`, `X-Lotgd-Head`, `X-Lotgd-Page-Revision` and
+  `HX-History-Restore-Request`.
 - **Commentary preview**: for a partial player `Forms::previewField()` renders
   the same elements and ids without the inline `previewtext<name>()` script
   and `onKeyUp` handlers; the field carries its settings (start markup, talk
@@ -334,7 +348,12 @@ player on a skin with regions; everyone else gets exactly the game of before.
   commentary forms (the async client sends them), popup links (`onclick`),
   `target` links and other hosts stay ordinary; a form answered
   `X-Lotgd-Resubmit` is sent again natively (no submit event, so htmx leaves
-  it alone); never runs swapped-in scripts; a response without
+  it alone); never runs swapped-in scripts. Only links to a `.php` page on
+  this host are boosted: links with `onclick`, `target`, `download`, a
+  lightbox attribute, a `#` anchor, `javascript:` or `mailto:` stay ordinary,
+  and so does a form with `data-lotgd-classic`, `target`, `onsubmit` or a
+  commentary marker.
+  A response without
   `X-Lotgd-Partial` or with an older revision is not swapped; 409 and errors
   go to `badnav.php`; Back/Forward go to `badnav.php`; quick keys are bound
   from the access keys in the navigation region (replacing the inline
@@ -371,8 +390,8 @@ every change to the game state, whatever the setting.
 - **Schema** (migration `Version20261021000001`): `accounts.version`
   (unsigned, default 0) and the table `action_log` (`acctid`, `action_id`,
   `action_name`, `params_hash`, `request_uri`, `result`, `created`; primary
-  key `(acctid, action_id)`). `Newday::dbCleanup()` deletes log rows older
-  than a day.
+  key `(acctid, action_id)`). `Newday::commentCleanup()` deletes log rows
+  older than a day.
 - **`saveUser()` split** (`Lotgd\Accounts`): `persist(bool $checkVersion)`
   is the diff-and-write half, `finishRequest()` stores the page for
   `badnav.php` and reduces the session; `saveUser()` calls both, as before.
@@ -411,7 +430,17 @@ every change to the game state, whatever the setting.
   `Lotgd\Action\ActionAborted`, which is `rejected` with its message as the
   reason. No log row is left behind, so the same form may be sent again.
   `Lotgd\Action\ActionResult` carries `status` (`done`, `replayed`,
-  `conflict`, `rejected`), `data` and `reason`.
+  `conflict`, `rejected`), `data` and `reason`; `succeeded()` is true for
+  `done` and `replayed`. The reasons the runner itself sets are
+  `missing-action-id` and `action-id-reused`; the rest are the messages of
+  `ActionAborted`.
+- **Helpers on `Lotgd\Action`**: `enabled()` (the setting and every table of
+  `TRANSACTIONAL_TABLES`: `accounts`, `action_log`, `mail`), `isRunning()`,
+  `afterCommit(callable)` (runs at once outside an action), `newId()`,
+  `idField()` (the hidden fields `action_id` and `action_version`),
+  `postedId()`, `postedVersion()`, `isReplayOf(acctid, requestUri)`,
+  `guardImplicitCommit(what)`, `paramsHash(name, params)`, `resetState()`
+  (tests).
 - **What "conflict" covers**: two versions must still hold when the account
   is locked – the one this request read the account with (a change while the
   request runs) and the one the form was shown with (`Action::idField()`
@@ -496,8 +525,8 @@ out).
 
 Not yet covered, and open for the next steps: module writes to `accounts`
 (see the [inventory](ReactiveCore-Inventory.md)); data cache keys are not
-invalidated on rollback (the bank touches none); outbox events (Phase 4) and
-grant consumption (Phase 5) do not exist yet.
+invalidated on rollback (the bank touches none). Outbox events and grant
+consumption, which were still open at this stage, came with Phases 4 and 5.
 
 ## Phase 4 – as built
 
@@ -526,6 +555,16 @@ or reads the new tables.
     is: the running action's (then `publish()`), another open one's (the event
     commits or rolls back with it, the next relay or `cron.php` hands it out),
     or none (written and relayed). `Mail::systemMail()` uses it.
+  - `publish()` takes the channel, a type and the payload; the channels come
+    from `Realtime::userChannel()` (`user-<acctid>`), `sectionChannel()`
+    (`section-<section>`), `Presence::CHANNEL` (`presence`) and
+    `Encounter::channel()` (`encounter-<id>`). `notify()` and `announce()` do
+    nothing while realtime is off.
+  - Types in use: `mail`, `bank` (region `stats`), `grant`, `comment`,
+    `comment-removed`, `presence`, `encounter` (regions `encounter` and
+    `duelwatch`).
+  - `Realtime::enabled()` is the setting and the four transactional tables;
+    `enabledFor($user)` additionally needs the partial client for that player.
   - Kept short by design: an event names a region and its new version
     (`{"region": "mail", "version": <message id>}`), never content.
 - **Relay** (`Lotgd\Realtime\Relay::run()`), its own transaction and never
@@ -537,7 +576,10 @@ or reads the new tables.
   events go to a later run, so delivery order is relay order, not commit
   order. A deadlock or lock timeout leaves the events for the next run.
   It runs after each commit that wrote events, and `cron.php` bit 16
-  (`CRON_REALTIME`) drains whatever is left.
+  (`CRON_REALTIME`) drains whatever is left. `Relay::run($limit = 100)`
+  returns the number delivered (0 on a deadlock or lock timeout) and throws a
+  `LogicException` inside an action or transaction; `Relay::drain()` repeats it
+  (at most 50 rounds).
 - **Sources (pilot)**:
   - new mail: `Mail::systemMail()` announces `mail` for the recipient (version =
     the new message id). The e-mail, which cannot be taken back, now goes out
@@ -620,7 +662,14 @@ the table and clan applications work as before (a mail to every officer).
   microsecond of the last change). `Newday::commentCleanup()` drops used and
   expired grants after seven days. `grant_ttl_hours` (168) is how long one
   stays open.
-- **Issuing** (`Nav::grant()` → `Lotgd\Grant::issue()`): one row per player,
+- **API** (`Lotgd\Grant`): `enabled()`, `issue()`, `open(acctid)`,
+  `find(id, acctid)`, `claim(id, acctid, actionId)`, `voidTarget(key)`,
+  `isOfferedTo(acctid, uri)`, `regionVersion(acctid)`, `regionHtml(acctid)` and
+  `addNavs(acctid)`. Module code issues through
+  `Nav::grant(acctid, action, target, targetKey, text, viewLink, ttlSeconds)`,
+  which returns the grant's id, or 0 while grants are off.
+- **Issuing** (`Nav::grant()` → `Lotgd\Grant::issue()`, a time to live of at
+  least 60 s): one row per player,
   the view link with `&grant=<id>` appended, and a `grants` announcement on
   the player's channel (Phase 4), in whatever transaction holds the change.
 - **Using** (`Grant::claim()`, only inside `Action::run()`): read the grant's
@@ -713,18 +762,43 @@ game rule.
   `Async csrf`, `Async rate limit hit`, `Async authorization:`,
   `Async bad request` (were `Jaxon …`).
 - **Dispatcher** (`Lotgd\Async\Dispatcher`): the class is a registered name,
-  never a PHP class from the request. Core: `Bans`, `Commentary`, `Mail`,
-  `Realtime`, `Timeout`, `TwoFactorAuthPasskey`; modules add handlers through
+  never a PHP class from the request. Core: `Bans`, `Commentary`, `Duel`, `Mail`,
+  `Notices`, `Realtime`, `Timeout`, `TwoFactorAuthPasskey` (`Duel` and
+  `Notices` came with later phases); modules add handlers through
   the hook `async-handlers` (`['Name' => FQCN]`). Only public methods the
   class declares itself; `EXCLUDED` keeps PHP-only methods out
   (`Commentary::test`, `Timeout::getInstance`, the passkey setters).
 - **Response** (`Lotgd\Async\Response`): commands `assign`, `append`, `title`
-  and `call` (only functions the client allows) plus `data`; JSON
-  `{status, commands, data}`.
-- **Realtime handler**: `Realtime.poll` (announcements after the cursor, for
-  realtime-only players) and `Realtime.region(name)` (the region fetch of
-  Phase 4) with the semantics of Phase 4 (`resync`, region allowance, session
-  released).
+  and `call` (only functions the client allows: `lotgdMailNotify`,
+  `lotgdCommentNotify`, and `twofactorauthHandleJaxonResponse` of the passkey
+  module) plus `data`; JSON `{status, commands, data}`, with
+  `Content-Type: application/json` and `Cache-Control: no-store`. A handler
+  method is public, non-static and named in exact case.
+- **Errors**: `{status: "error", error}` with `400 bad_request` (no
+  `X-Lotgd-Async`, no `call`, or an argument the handler refuses), `401
+  authentication_required`, `403 callable_not_allowed`,
+  `insufficient_privileges` (`Bans.affectedUsers` needs `SU_EDIT_BANS`) or
+  `csrf_invalid` (with `csrf_mode` `enforce`; the client reloads the page
+  once), `429 rate_limited` and `500 server_error`, to which a megauser gets
+  `diagnostic_id` and `diagnostic`. A redirect from game code during an async
+  call answers `409 {"status":"error","error":"redirect","location":…}`
+  instead.
+- **Session**: the read-only callables release the session lock before they
+  run: `Bans.affectedUsers`, `Commentary.commentaryRefresh`/`pollUpdates`,
+  `Mail.mailStatus`, `Notices.status`, `Realtime.poll`/`region` and
+  `Timeout.timeoutStatus`.
+- **Client API** (`window.lotgd.async`): `call(class, method, args)`,
+  `allow()`, `setState()`, `state()`, `syncRegionVersions()`,
+  `refresh(region)` and `setRegionSwapper(fn)`.
+- **Realtime handler**: `Realtime.poll(cursor, section)` (announcements after
+  the cursor, for realtime-only players) and `Realtime.region(name)` (the
+  region fetch of Phase 4) with the semantics of Phase 4 (`resync`, region
+  allowance, session released). The poll answers
+  `{cursor, events[{seq, id, type, region, version}], resync?}` with at most
+  100 events, or `{disabled: true}` while realtime is off for the player.
+  Regions are `mail` (version: highest message id), `stats` (account
+  version), `grants`, `presence`, `encounter` and `duelwatch`
+  (`Poll::REGIONS`; the last four use the change time in microseconds).
 - **Single poll**: one loop per interval. `Commentary.pollUpdates(section,
   lastId, cursor)` carries the realtime cursor and answers announcements with
   the comments; realtime-only players call `Realtime.poll` instead. Region
@@ -732,7 +806,10 @@ game rule.
 - **Client** (`assets/js/lotgd.async.js`): page configuration is in
   `<meta name="lotgd-async">` written by `async/setup.php` (no inline
   scripts); `<meta name="lotgd-realtime">` now holds only the interval in
-  seconds.
+  seconds. The poll waits at least 5 s between requests, doubles the pause on
+  errors (up to five minutes) and stops on `401` or `404`; a poll for
+  realtime only waits while the tab is hidden, a poll that carries the AJAX
+  updates does not.
 - **Shim** (deprecated, removal next major): `window.getJaxonHandlers()`,
   `window.Lotgd.Async.Handler.<Class>.<method>(...)` and
   `window.jaxon.config.requestURI` keep old module code working (the
@@ -766,7 +843,8 @@ not used, since no skin switches Bootstrap to its dark theme and it is white.
 - **Server** (`Lotgd\Page\Overlay`): a request with `X-Lotgd-Overlay: 1` to a
   popup page is answered with its content alone, the title percent-encoded in
   `X-Lotgd-Overlay-Title`, `X-Lotgd-Overlay-Close: 1` when the page is done
-  (mail's "Send and Close", which used to run `window.close()`). The page runs
+  (mail's "Send and Close", which used to run `window.close()`); these answers
+  also send `Vary: X-Lotgd-Overlay`. The page runs
   exactly as in a window; mail and the MOTD override forced navigation, so the
   page behind the dialog keeps its links and page revision.
 - **Links**: `Overlay::attribute()` adds `data-lotgd-overlay` to the links that
@@ -789,7 +867,10 @@ not used, since no skin switches Bootstrap to its dark theme and it is white.
   (`data-lotgd-check-all`, `data-lotgd-check-by`), the composer's resize
   buttons, character counter and superuser warning (`data-lotgd-resize`,
   `data-lotgd-count`, `data-lotgd-su-warning`), the address book focus
-  (`autofocus`).
+  (`autofocus`). `lotgd.overlay.js` also handles `data-lotgd-confirm`,
+  `data-lotgd-check-label`/`data-lotgd-uncheck-label` and
+  `data-lotgd-count-max`/`-under`/`-over`, and opens and closes through
+  `window.lotgd.overlay.open(url)` / `close()`.
 
 Verified in a browser (Chromium against MariaDB): on Aurora the inbox opens
 in a dialog and no window; reading, replying (counter, resize), "Send and
@@ -908,10 +989,16 @@ with `retry: 2000`; the browser reconnects by itself.
 **Who may open it.** `async/stream.php` is a GET, and an EventSource sends no
 custom header: the async CSRF token travels in the query and is always
 checked, whatever `csrf_mode` is, and a browser that sends
-`Sec-Fetch-Site` other than `same-origin` is refused. Logged out → 401, the
-setting at `poll` or realtime off for the player → 404, a second stream
-within `ajax_rate_limit_seconds` → 429. The session is released before the
-stream starts; the rate-limit stamp is the last thing written to it.
+`Sec-Fetch-Site` other than `same-origin` is refused. The query is
+`?csrf=&cursor=&section=`. A refusal is JSON `{status: "error", error}`:
+`405 method_not_allowed` (not a GET), `403 cross_site`, `401 unauthenticated`
+(logged out), `404 disabled` (the setting at `poll` or realtime off for the
+player), `403 csrf_invalid`, `503 streams_full` with `Retry-After: 60` (the
+limit `realtime_stream_max` is reached) and `429 rate_limited` (a second
+stream within `ajax_rate_limit_seconds`). The stream itself is
+`text/event-stream` with `Cache-Control: no-store, no-transform`. The session is
+released before the stream starts; the rate-limit stamp is the last thing
+written to it.
 
 **What it checks while it runs.** Every second: that it is still the
 player's one stream (table `realtime_streams`, one row per account holding
@@ -940,8 +1027,11 @@ swap to a page with another commentary section reopens the stream for it.
 another session of the player may have stored, with that session's async
 token. It now sets this session's token in `<meta name="lotgd-async">`
 (`Lotgd\Page\StoredPage`): the stream refuses any other, and so does every
-async call with `csrf_mode` enforced. The stream meta is left out of a stored
-page while the setting is `poll`.
+async call with `csrf_mode` enforced. `<meta name="lotgd-session">` gets the
+same token, for *Stay logged in*. The stream meta is left out of a stored
+page while the setting is `poll`. An editor that shows another account's stored
+page uses `StoredPage::preview()`: a sandboxed, script-less `<iframe srcdoc>`
+with that account's async token removed.
 
 **Hosting.** Each streaming page holds a PHP worker: size Apache's
 `MaxRequestWorkers` or PHP-FPM's `pm.max_children` for the players online at
@@ -969,16 +1059,26 @@ who is online and where, and a challenge one player sends another that is
 answered on the spot and opens a session the two share. The duel itself --
 its rounds over the encounter's channel -- is the next step.
 
-**Presence** (`Lotgd\Presence`, table `presence`, with `realtime_enabled`).
+**Presence** (`Lotgd\Presence`, table `presence`, with `realtime_enabled`;
+`online()` lists the players seen within `LOGINTIMEOUT` who are logged in and
+not locked; `placeOfPlayer()` gives one player's place, `placeName()` its
+text, `placeOf()` the place of a script, `note()` and `leave()` write,
+`regionVersion()` is the last change of anyone's place, `now()` the clock those
+versions count in, and `enabled()` follows `realtime_enabled`).
 The page footer notes a coarse place for the script of every page
-(`Presence::PLACES`: village, inn, gardens, forest, clan, shades, arena;
-anything else is `elsewhere`; the hook `presence-place` lets a module name
-its own). It writes the row only when the place changed or the last write is
+(`Presence::PLACES`: village (also the rock, bank, shops, stables, gypsy,
+lodge, trainer and mercenary camp), inn, gardens, forest (also the healer and
+PvP), clan, shades (also the graveyard) and arena (`encounter.php`);
+anything else is `elsewhere`; the hook `presence-place` gets
+`{script, place}` and lets a module name its own, cut to 32 characters). It writes the row only when the place changed or the last write is
 a minute old, and announces only a change of place, coming back after a
 timeout, and a logout, on the channel `presence` (`{region: presence,
-version: changed_us}`). A logout keeps the row, marked gone, so the region's
+version: changed_us}`). A logout (`Accounts::logOut()`, which the logout page
+and a room at the inn use; it clears `loggedin`, the cached online lists and
+runs the hook `player-logout`) keeps the row, marked gone, so the region's
 version still grows. A player who times out without a request is left out of
-the next list; the list is not announced for it. Every realtime page reads
+the next list; the list is not announced for it. The daily cleanup
+(`Newday::commentCleanup()`) deletes rows not seen for a day. Every realtime page reads
 the channel; only a page that shows the region `presence` fetches it.
 
 **Encounters** (`Lotgd\Encounter`, tables `encounters` and
@@ -1002,9 +1102,17 @@ shades, or on a page of their own. Every step is a POST inside
   the inserts write into.
 - *answer* (the opponent): uses the grant up, then accepts (the encounter is
   open for an hour and runs the hook `encounter-accepted` after the
-  commit) or declines (both slots free).
+  commit, with `['encounter' => row]`) or declines (both slots free).
 - *withdraw* (the challenger, while unanswered): the grant closes.
 - *leave* (either player, once accepted): the encounter ends.
+
+An encounter is `pending`, `accepted`, `declined`, `cancelled`, `ended` or
+`expired`. The steps are the actions `encounter.*`; a POST without the page's
+token is answered `400`. A refused step is an `ActionAborted` whose reason
+names why: `no-opponent`, `opponent-away`, `opponent-busy`,
+`already-in-encounter`, `no-encounter`, `encounter-<state>`, `pvp-off`,
+`pvp-range`, `pvp-immune`, `no-fights`, `not-alive`, or one of the `grant-*`
+reasons of Phase 5.
 
 Each change is published to both players' `user-*` channels and to the
 encounter's own channel `encounter-<id>`, which the poll and the stream read
@@ -1043,10 +1151,11 @@ offer before accepting (`encounters.stakes`):
   `Pvp::victory()` / `Pvp::defeat()` without their output), with the
   challenger as the attacker. The loser dies; gold on hand and a share of
   the experience go as in a player fight; both get a mail.
-  - Allowed only when `pvp` is on, both are within `pvprange` levels of each
-    other, neither is protected as a new player (`pvpimmunity`,
-    `pvpminexp`), and the challenger has a player fight left today
-    (`Encounter::seriousRefusal()`).
+  - Allowed only when `pvp` is on, both are alive, the opponent's level lies in
+    `challenger - pvprange + 1 … challenger + pvprange`, neither is protected as
+    a new player (no dragon kill, no player kill, age up to `pvpimmunity` and
+    experience up to `pvpminexp`), and the challenger has a player fight left
+    today (`Encounter::seriousRefusal()`).
   - This is checked when challenging and again when accepting, and the
     acceptance spends the fight.
 
@@ -1083,7 +1192,11 @@ runs inside `Action::run()`:
 
 A choice racing the deadline, or both pages resolving at once, therefore
 resolve the round once. The action id is derived from the move, so a call
-repeated after a lost answer gets the first answer. A deadlock between two
+repeated after a lost answer gets the first answer. `Duel.choose` and
+`Duel.resolve` answer `duel: {status, state?, reason?}` with `status` `done`,
+`conflict` or `rejected` (reasons include `disabled`, `csrf_invalid`,
+`duel-choice`, `duel-chosen`, `duel-round-over`, `duel-over` and
+`duel-not-yet`). A deadlock between two
 resolving pages comes back as a conflict, and the page fetches the region
 again. Announcements say *that* a player chose, never *what*.
 
@@ -1096,7 +1209,8 @@ the stakes:
 - the other player's row read `FOR UPDATE` and written whole, with
   `version = version + 1`;
 - the mails inside the transaction;
-- the news and the hook `duel-finished` after the commit.
+- the news and the hook `duel-finished` (`encounter`, `outcome`, `payout`)
+  after the commit.
 
 The hooks `pvpwin`/`pvploss` do not run: their arguments describe the
 offline defender of pvp.php.

@@ -44,7 +44,8 @@ The application now applies a single runtime hardening bootstrap in `common.php`
 - `path=/`
 - `HttpOnly=true`
 - `Secure` automatically enabled when HTTPS is detected (can be forced)
-- `SameSite=Lax` by default (`Strict` is also supported)
+- `SameSite=Lax` by default (`Strict` and `None` are also accepted; `None` always sets `Secure`)
+- Cookie lifetime `0`: the browser drops it when it closes
 
 ### Session fixation controls
 
@@ -57,6 +58,8 @@ The application now applies a single runtime hardening bootstrap in `common.php`
 - `X-Content-Type-Options: nosniff`
 - `Referrer-Policy: strict-origin-when-cross-origin`
 - `Strict-Transport-Security` only when HTTPS is detected and explicitly enabled.
+
+With `SECURITY_USE_CSP_FRAME_ANCESTORS` on, `Content-Security-Policy: frame-ancestors …` is sent instead of `X-Frame-Options`. No other content security policy is set. `common.php` does not add these headers to async requests.
 
 ### Operator compatibility switches (in `dbconnect.php`)
 
@@ -86,6 +89,41 @@ These keys are optional and allow phased rollout:
 - Do not enable `SameSite=None` unless TLS is enforced and `Secure` is enabled.
 - Roll out HSTS carefully (start with low `max-age`) and enable preload only after confirming all subdomains are HTTPS-ready.
 
+## Accounts and login
+
+### Passwords
+
+- Passwords are stored as bcrypt hashes. Legacy MD5 hashes are accepted and replaced with bcrypt at the next successful login.
+- New passwords need at least `passwordminlength` characters (default 8; a lower value than 4 is treated as 4). This applies to account creation, preferences and the user editor.
+- Changing the password in the preferences requires the current password, and so does changing the email address where `playerchangeemail` allows it. The one exception: a session that logged in through a forgotten-password link may set a new password without it for 30 minutes.
+- The one-click login after a validation or password link is a single-use token held in the session for 5 minutes, never the password or its hash.
+
+### Login throttling
+
+- A failed login for an existing account is recorded in `faillog` with the IP address and the name tried, never the password.
+- Failures from one IP address in the last 24 hours are added up; a failure against a superuser account counts twice. At a total of 10 the address is banned for 15 minutes. If superuser accounts were involved, accounts with `SU_EDIT_USERS` also get a game mail.
+- Attempts on names that do not exist are not counted. The `pre-login` hook runs before the password check, for modules such as CAPTCHAs.
+- Put rate limiting in front of the application if you need more than this.
+
+### Two-factor authentication and passkeys
+
+The `twofactorauth` module (`modules/twofactorauth.php`) adds a second step after the password. It has to be installed and activated; each player then enrols in the preferences.
+
+- Factors: TOTP codes from an authenticator app, and WebAuthn passkeys ([docs/PasskeyService.md](docs/PasskeyService.md)). There are no backup codes; a lost factor is handled by a time-limited disable link sent by email (`disable_link_ttl_minutes`, default 15).
+- After `max_attempts` failed codes (default 5) the pending challenge is locked for `lock_seconds` (default 120). An accepted TOTP time step is not accepted again.
+- TOTP secrets are encrypted with AES-256-GCM (AES-256-CBC, without an integrity tag, on a PHP build that lacks GCM), using a key derived from random material in the game setting `twofactorauth_key_material`. That setting lives in the same database, so encryption does not protect against a leak of the whole database. On a PHP build without OpenSSL the secret is stored unencrypted.
+- The default `qr_provider_endpoint` is an external service (`api.qrserver.com`): the enrolment page loads the QR image from it, and the request contains the TOTP secret. Empty the setting to disable the image; players then enter the secret or the enrolment URI by hand.
+
+## Request forgery and output escaping
+
+- State-changing forms carry a per-session token from `Lotgd\Security\Csrf`; request values written into markup or script go through `Lotgd\Security\Escape`. The rules for contributors are in the [security review checklist](AGENTS.md#security-review-checklist).
+- Modules post their own forms through `runmodule.php`, which core does not guard. A module has to check a token itself.
+- Refused and security-relevant requests are recorded with `Lotgd\SecurityLog::event()`: game log category `security` and PHP's error log.
+
+## Web-accessible files
+
+The shipped `.htaccess` denies dotfiles, backups, source and metadata files, `cron.php`, data cache files and the directories without an entry point. It only takes effect when Apache reads it; on other servers port the rules from the comment block at its end.
+
 ## Navigation allowlist (`allownav`)
 
 The game validates that a request corresponds to a link it actually offered.
@@ -99,7 +137,10 @@ them.
 the link **including its query string**. On the next request,
 `ForcedNavigation::doForcedNav()` — called from `common.php` for every logged-in
 request — looks up `$_SERVER['REQUEST_URI']` in that set. A URI that is not
-present sends the player to `badnav.php`.
+present sends the player to `badnav.php`. With the live features on, two further
+requests are let through: a repeat of an already completed guarded action
+(`Action::isReplayOf()`) and the view link of an open grant (`Grant::isOfferedTo()`),
+which only displays.
 
 The practical effect is that a player cannot invent a URL. Parameter values are
 limited to the ones the server itself put into a link, which is why crafted
@@ -140,6 +181,11 @@ be trusted. It does not apply to:
   `Nav::add()` URL widens it. Normalize such values (cast, `rawurlencode()`, or
   a sanitizer) before they reach a link, as `healer.php` and `user.php` already
   do.
+
+  `async/stream.php` (server-sent events, only with `realtime_transport` = `sse`)
+  also sets `OVERRIDE_FORCED_NAV`. It answers `GET` only, requires a logged-in
+  player, always checks the async token (sent as `?csrf=`), refuses requests the
+  browser marks as cross-site, and is rate limited.
 
 ### The async CSRF token
 

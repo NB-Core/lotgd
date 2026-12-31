@@ -107,14 +107,19 @@ Open `installer.php` in your browser, for example
    reload the page. As soon as the installer has written `dbconnect.php`,
    set the folder back to `755`. Do not upload an empty `dbconnect.php`
    instead: the installer then assumes the database is already configured.
-5. **Confirmation, Manage Modules:** keep the suggested choices unless you
-   know you want something else. Modules can be switched on and off later in
-   the game.
-6. **Running Database Migrations:** creates the tables. This can take a
+5. **Test Database:** the installer looks at the existing tables. On an
+   empty database just go on. If the database is shared with another program,
+   enter a table prefix such as `logd_` and submit it. If it warns about table
+   conflicts, do not confirm unless those tables may be overwritten.
+6. **Install Type:** choose a new installation, unless you are upgrading an
+   older game.
+7. **Manage Modules:** keep the suggested choices unless you know you want
+   something else. Modules can be switched on and off later in the game.
+8. **Running Database Migrations:** creates the tables. This can take a
    minute.
-7. **Superuser Accounts:** create your administrator account. Use a strong
+9. **Superuser Accounts:** create your administrator account. Use a strong
    password, because this account can change everything.
-8. **All Done!:** click **Delete installer.php now**. If that fails, delete
+10. **All Done!:** click **Delete installer.php now**. If that fails, delete
    `installer.php` by FTP.
 
 The game refuses to run until `installer.php` is gone, so that the installer
@@ -156,8 +161,9 @@ Log in with the administrator account. In the **Superuser Grotto**, open
   - **SMTP Hostname**, **SMTP Username**, **SMTP Password:** as your provider
     lists them for that mailbox.
   - **SMTP Auth:** *Yes*. Port and encryption are applied only with this on.
-  - **SMTP Secure mechanism:** `tls`, and **SMTP port:** `587`. This is the
-    usual combination. Use what your provider documents if it differs.
+  - **SMTP Secure mechanism:** `tls` (this is STARTTLS), and **SMTP port:**
+    `587`. These are the defaults. The list has no choice for implicit TLS on
+    port 465.
 
   Save, then use **Test SMTP settings** in the menu. It sends a test mail to
   the Admin Email address.
@@ -167,7 +173,13 @@ Log in with the administrator account. In the **Superuser Grotto**, open
 - **A cron job.** The daily maintenance (new day, cleaning up old data) runs
   by itself when the first player of the day visits. Cron is an option for
   busy servers, not a requirement. The setting is "Let the newday-runonce run
-  via a cronjob", and it is off by default.
+  via a cronjob", and it is off by default. If you turn it on, let your hosting
+  panel run `php /full/path/to/cron.php 15` once a day. The number selects the
+  tasks: `1` new day, `2` database maintenance, `4` comment cleanup, `8` expiry
+  of old characters (`16` relays realtime events). Call it as a PHP
+  command, not as a web address: `.htaccess` blocks that. Use the setting and
+  the cron job only together: with the setting off, a frequent cron job stops
+  the built-in daily maintenance from running.
 - **Composer or SSH.** Everything the game needs is in the ZIP.
 
 ## Updating later
@@ -205,6 +217,10 @@ have to do by hand.
   incomplete upload.
 - **The installer lists a missing extension:** switch it on in the panel's PHP
   settings, then reload the page.
+- **Installer and error log:** the installer writes `install.log` into
+  `install/errors/` if it can, otherwise into the server's temporary folder
+  under `lotgd_install/`. Failures from very early in a page load go to
+  `logs/bootstrap.log`.
 - **Error pages look plain in a subfolder install:** `.htaccess` points its
   error pages at `/errors/…`. For a game in `/lotgd/`, change those lines to
   `/lotgd/errors/…`. This is cosmetic. The blocking works either way.
