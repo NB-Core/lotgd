@@ -51,7 +51,7 @@ nothing.
 | `config` | feature flags, never printed | none |
 
 `{accesskey}` is empty or a complete `accesskey="x"` attribute with spaces around it. `{popup}` is empty or
-`target='_blank'` with an `onClick` handler.
+`target='_blank'`, with an `onClick` handler if the link has a popup size.
 
 `login` supplies the fields only: the game wraps it in `<form action='login.php' method='POST'>`. The fields must
 be named `name` and `password`, plus a submit button.
