@@ -95,7 +95,7 @@ These keys are optional and allow phased rollout:
 
 - Passwords are stored as bcrypt hashes. Legacy MD5 hashes are accepted and replaced with bcrypt at the next successful login.
 - New passwords need at least `passwordminlength` characters (default 8; a lower value than 4 is treated as 4). This applies to account creation, preferences and the user editor.
-- Changing the password or email address in the preferences requires the current password. The one exception: a session that logged in through a forgotten-password link may set a new password without it for 30 minutes.
+- Changing the password in the preferences requires the current password, and so does changing the email address where `playerchangeemail` allows it. The one exception: a session that logged in through a forgotten-password link may set a new password without it for 30 minutes.
 - The one-click login after a validation or password link is a single-use token held in the session for 5 minutes, never the password or its hash.
 
 ### Login throttling
@@ -111,7 +111,7 @@ The `twofactorauth` module (`modules/twofactorauth.php`) adds a second step afte
 
 - Factors: TOTP codes from an authenticator app, and WebAuthn passkeys ([docs/PasskeyService.md](docs/PasskeyService.md)). There are no backup codes; a lost factor is handled by a time-limited disable link sent by email (`disable_link_ttl_minutes`, default 15).
 - After `max_attempts` failed codes (default 5) the pending challenge is locked for `lock_seconds` (default 120). An accepted TOTP time step is not accepted again.
-- TOTP secrets are encrypted with AES-256-GCM, using a key derived from random material in the game setting `twofactorauth_key_material`. That setting lives in the same database, so encryption does not protect against a leak of the whole database. On a PHP build without OpenSSL the secret is stored unencrypted.
+- TOTP secrets are encrypted with AES-256-GCM (AES-256-CBC, without an integrity tag, on a PHP build that lacks GCM), using a key derived from random material in the game setting `twofactorauth_key_material`. That setting lives in the same database, so encryption does not protect against a leak of the whole database. On a PHP build without OpenSSL the secret is stored unencrypted.
 - The default `qr_provider_endpoint` is an external service (`api.qrserver.com`): the enrolment page loads the QR image from it, and the request contains the TOTP secret. Empty the setting to disable the image; players then enter the secret or the enrolment URI by hand.
 
 ## Request forgery and output escaping

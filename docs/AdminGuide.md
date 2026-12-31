@@ -206,8 +206,8 @@ Run it from your system's scheduler, but ensure it cannot be accessed directly o
 [Cron Job Setup guidance](../README.md#cron-job-setup) and confirm your web server denies requests to the script:
 
 ```bash
-# Example: all maintenance routines every 5 minutes
-*/5 * * * * php /path/to/lotgd/cron.php 15 >/dev/null 2>&1
+# Example: all maintenance routines, once per game day (setting `newdaycron` on)
+5 0 * * * php /path/to/lotgd/cron.php 15 >/dev/null 2>&1
 ```
 
 `cron.php` **requires** a bitmask that selects the routines; without it, it prints its usage and exits with an error.
@@ -220,12 +220,13 @@ Run it from your system's scheduler, but ensure it cannot be accessed directly o
 | `CRON_CHARCLEANUP`    | `8`       | Character expiration | Invokes `Newday::charCleanup()` / `ExpireChars::expire()` to remove inactive characters. |
 | `CRON_REALTIME`       | `16`      | Realtime relay       | Passes on realtime events, if realtime is enabled. |
 
-Add the values: `15` is all maintenance, `31` includes the realtime relay. `php cron.php 13 1` runs the daily reset
-(`1`), content cleanup (`4`) and character expiration (`8`); the second argument has an effect only with bit `2`.
+Add the values: `15` is all maintenance, `31` includes the realtime relay. `php cron.php 15 1` runs all maintenance
+and forces the database optimization; the second argument has an effect only with bit `2`. Bit `1` performs the
+daily reset on every run, so do not schedule it more often than once per game day.
 
 With the setting `newdaycron` on, bit `1` does not clean up by itself, so include bits `2`, `4` and `8`. With it off,
-the first page view of a new game day runs the maintenance. Note that any run of `cron.php` marks the day's server
-new day as done.
+the first page view of a new game day runs the maintenance. Note that any run of `cron.php`, whatever the mask,
+marks the day's server new day as done: with `newdaycron` off, a frequent cron job stops the built-in maintenance.
 
 Every routine writes its activity to the Game Log (`gamelog.php`, available from the Superuser
 navigation). Review that log after a cron run to confirm each maintenance step completed; bootstrap

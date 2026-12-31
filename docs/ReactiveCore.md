@@ -390,8 +390,8 @@ every change to the game state, whatever the setting.
 - **Schema** (migration `Version20261021000001`): `accounts.version`
   (unsigned, default 0) and the table `action_log` (`acctid`, `action_id`,
   `action_name`, `params_hash`, `request_uri`, `result`, `created`; primary
-  key `(acctid, action_id)`). `Newday::dbCleanup()` deletes log rows older
-  than a day.
+  key `(acctid, action_id)`). `Newday::commentCleanup()` deletes log rows
+  older than a day.
 - **`saveUser()` split** (`Lotgd\Accounts`): `persist(bool $checkVersion)`
   is the diff-and-write half, `finishRequest()` stores the page for
   `badnav.php` and reduces the session; `saveUser()` calls both, as before.
@@ -1061,8 +1061,10 @@ its rounds over the encounter's channel -- is the next step.
 
 **Presence** (`Lotgd\Presence`, table `presence`, with `realtime_enabled`;
 `online()` lists the players seen within `LOGINTIMEOUT` who are logged in and
-not locked, `placeOfPlayer()`, `placeName()`, `note()` and `leave()` are the
-rest of its interface).
+not locked; `placeOfPlayer()` gives one player's place, `placeName()` its
+text, `placeOf()` the place of a script, `note()` and `leave()` write,
+`regionVersion()` is the last change of anyone's place, `now()` the clock those
+versions count in, and `enabled()` follows `realtime_enabled`).
 The page footer notes a coarse place for the script of every page
 (`Presence::PLACES`: village (also the rock, bank, shops, stables, gypsy,
 lodge, trainer and mercenary camp), inn, gardens, forest (also the healer and
@@ -1075,7 +1077,8 @@ version: changed_us}`). A logout (`Accounts::logOut()`, which the logout page
 and a room at the inn use; it clears `loggedin`, the cached online lists and
 runs the hook `player-logout`) keeps the row, marked gone, so the region's
 version still grows. A player who times out without a request is left out of
-the next list; the list is not announced for it. Every realtime page reads
+the next list; the list is not announced for it. The daily cleanup
+(`Newday::commentCleanup()`) deletes rows not seen for a day. Every realtime page reads
 the channel; only a page that shows the region `presence` fetches it.
 
 **Encounters** (`Lotgd\Encounter`, tables `encounters` and

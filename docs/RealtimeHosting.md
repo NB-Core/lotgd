@@ -44,6 +44,10 @@ wait, and the pages wait with them (see *Workers* below and *Measured*).
 
 ## Settings
 
+These are the settings of the transport. The other live features (partial
+rendering, guarded actions, notices, grants, duels) are listed in
+[Settings.md](Settings.md).
+
 | Setting (*Game Settings*) | Default | Range | What it does |
 | --- | --- | --- | --- |
 | `realtime_enabled` | off | | Turns realtime on. Needs partial rendering and InnoDB outbox tables. |

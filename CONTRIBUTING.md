@@ -39,7 +39,7 @@ Before opening (or updating) a PR, verify each item:
 - `composer static`, `php -l` on all PHP files and `composer test`, once in the default and once in random order, on PHP 8.3 and 8.4.
 - That `vendor/` matches `composer.lock` and holds no development packages, and that `src/Lotgd/Upgrade/shipped-files.txt` names the version in `common.php`.
 - That changed lines add no SQL value interpolation (`composer qa:sql-interpolation` checks the whole tree).
-- The `.htaccess` rules against a real Apache, and a build and smoke test of the Docker image.
+- The `.htaccess` rules against a real Apache, the hardening of the Compose files, and a build and smoke test of the Docker image.
 
 `composer lint` is not part of CI.
 

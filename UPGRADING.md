@@ -439,8 +439,8 @@ still have MyISAM or Aria tables, and the feature then stays off and the *Live f
 `SELECT TABLE_NAME, ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE();` and convert with, for
 example, `ALTER TABLE accounts ENGINE=InnoDB;`.
 
-**Cron.** Add bit 16 to the `cron.php` call (for example `php cron.php 31`): it relays events an interrupted
-request left behind. Events are relayed right after each change anyway. The daily cleanup removes old
+**Cron.** If a daily cron job runs `cron.php`, add bit 16 (`php cron.php 31` instead of `15`): it relays events an
+interrupted request left behind. Do not run a mask with bit 1 more often than once per game day; it performs the daily reset. Events are relayed right after each change anyway. The daily cleanup removes old
 `action_log`, event, presence and encounter rows; a decided duel keeps one small row for the duel record.
 
 **Files and endpoints.** Upload `assets/` with the rest (htmx 2.0.11 ships in `assets/vendor/htmx/`). Every async

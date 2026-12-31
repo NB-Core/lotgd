@@ -519,8 +519,9 @@ agreement, database connection, connection test, table check and prefix,
 writing `dbconnect.php`, install type, modules, migrations, administrator
 account, and completion. On the last one, confirm **Delete installer.php now**:
 that writes the marker. Then set `LOTGD_INSTALL_ENABLED=0` again and recreate
-the web container. The recreation is required: until `installer.php` is gone,
-the game answers every page with "Major Security Risk".
+the web container: the new value is only read when the container is created,
+and its start removes `installer.php`. Until that file is gone, the game answers
+every page with "Major Security Risk".
 
 ```bash
 docker compose up -d --force-recreate web

@@ -64,7 +64,7 @@ set them by hand when you run one suite with `node`:
 | `TRANSPORT` | depends on the suite | `poll` or `sse` |
 | `MODE` | `sse` | `chat` only: `sse`, `poll` or `ajax` (no realtime) |
 | `OUT` | `.` | Where a suite writes its screenshots |
-| `GAME` | none | Used if `LOTGD_E2E_GAME` is not set |
+| `GAME` | this checkout | Used if `LOTGD_E2E_GAME` is not set |
 | `KEEP` | none | `extras` only: when set, keep the accounts and grants it created |
 
 The test accounts are `Admin` (1), `offe2e` (385) and `appe2e` (386); some

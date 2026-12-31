@@ -107,7 +107,7 @@ Open `installer.php` in your browser, for example
    reload the page. As soon as the installer has written `dbconnect.php`,
    set the folder back to `755`. Do not upload an empty `dbconnect.php`
    instead: the installer then assumes the database is already configured.
-5. **Examine Database:** the installer looks at the existing tables. On an
+5. **Test Database:** the installer looks at the existing tables. On an
    empty database just go on. If the database is shared with another program,
    enter a table prefix such as `logd_` and submit it. If it warns about table
    conflicts, do not confirm unless those tables may be overwritten.
