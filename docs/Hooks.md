@@ -55,7 +55,7 @@ The core's lifecycle paths differ:
 
 An automatic update happens when the module is injected and its stored row is out
 of date: the file's modification time differs from the stored one and its content
-hash differs too, or `infokeys` or `version` is missing, or a reinstall was asked
+hash differs too (or none is stored yet), or `infokeys` or `version` is missing, or a reinstall was asked
 for. A file whose timestamp alone changed (a new checkout or image) only gets the
 new time stored; its hooks stay. Changing an output condition alone does not
 require manually dropping a registration.
@@ -140,7 +140,8 @@ The error still ends the page:
   it asked for;
 - inside an open database transaction or a running `Lotgd\Action`, so that its
   owner rolls it back;
-- on a module's own page (`runmodule.php`).
+- in a module's own page function (`<module>_run()` on `runmodule.php`); other
+  modules' hooks fired on that page are still recovered.
 
 PHP cannot catch every failure: a function declared twice, exhausted memory or
 the time limit still end the page.
@@ -178,7 +179,7 @@ Two hooks belong to events:
 | Hook name | Fired in | Arguments | Return value | Use and pitfalls |
 | --- | --- | --- | --- | --- |
 | `collect-events` | `Lotgd\Modules::collectEvents()` | List of `['modulename', 'rawchance', 'normchance']` | The list to choose from | Change or block chances. `normchance` is already computed; `rawchance` 0 skips an entry. |
-| `runevent_{module}` | `Lotgd\Modules::doEvent()` | `['type' => string, 'baselink' => string, 'get' => array, 'post' => array]` | ignored | React after that module's event ran. `post` holds the raw request body. |
+| `runevent_{module}` | `Lotgd\Modules::doEvent()` | `['type' => string, 'baselink' => string, 'get' => array, 'post' => array]` | ignored | React after that module's event ran. `post` is the `$_POST` array, unescaped. |
 
 ## Core Pages
 
@@ -247,8 +248,8 @@ Two hooks belong to events:
 | `pvpadjust` | `Lotgd\Pvp::setupTarget()` | The opponent row | The row that is fought | Change the opponent's stats. |
 | `pvpwin` | `Lotgd\Pvp::victory()` | `['pvpmessageadd' => string, 'handled' => bool, 'badguy' => array, 'options' => array]` | `pvpmessageadd` goes into the mail; `handled` => true | `handled` only suppresses the core news entry; gold and experience are still processed. |
 | `pvploss` | `Lotgd\Pvp::defeat()` | `['pvpmsgadd' => string, 'taunt' => string, 'handled' => bool, 'badguy' => array, 'options' => array]` | `pvpmsgadd`, `handled` | As `pvpwin`. Note the different key name for the mail text. |
-| `encounter-accepted` | `Lotgd\Encounter` | `['encounter' => array]` | ignored | A live duel or other encounter was accepted. Runs inside the action, so an exception rolls it back. |
-| `duel-finished` | `Lotgd\Encounter` | `['encounter' => array, 'outcome' => array, 'payout' => ?array]` | ignored | A duel was settled; also inside the action. |
+| `encounter-accepted` | `Lotgd\Encounter` | `['encounter' => array]` | ignored | A live duel or other encounter was accepted. Runs after the action committed: an exception is only logged and undoes nothing. |
+| `duel-finished` | `Lotgd\Encounter` | `['encounter' => array, 'outcome' => array, 'payout' => ?array]` | ignored | A duel was settled; also after the commit. |
 | `master-autochallenge` | `train.php` | None | ignored | The master hunts down a player who skipped training. |
 | `training-victory` / `training-defeat` | `train.php` | `$badguy` array | ignored | React to the outcome. |
 | `buffdragon` | `dragon.php` | Dragon `$badguy` array | The dragon that is fought | Change the final boss. |
@@ -460,7 +461,7 @@ belong to module configuration and preferences. `showsettings` and `addpetition`
 | Hook name | Fired in | Arguments | Return value | Use and pitfalls |
 | --- | --- | --- | --- | --- |
 | `changesetting` | `configuration.php` | `['module' => string ('core' for core settings), 'setting' => string, 'old', 'new']` | ignored | A setting was saved. Called for inactive modules too. |
-| `mod-dyn-settings` | `configuration.php` | Settings form definition of the module being configured (setting => definition) | The definition shown | Every registered module gets it: check the request's `module` before changing anything. |
+| `mod-dyn-settings` | `configuration.php` | Settings form definition of the module being configured (setting => definition) | The definition shown | Every active module that registered it gets it, not only the one shown: check the request's `module` before changing anything. |
 | `validatesettings` | `configuration.php` | Posted settings (CSRF token removed) | The values to save; `validation_error` refuses all | Only the module being configured is called, even if inactive. Critical. |
 | `validateprefs` | `pages/user/user_savemodule.php` | Posted preferences | As above | Only the edited module is called, even if inactive. Critical. |
 | `checkuserpref` | `prefs.php` | `['name' => string, 'pref' => definition, 'default' => value]` | `allow` false hides it; `pref` and `default` are used | For preferences declared as `check_`; only the owning module (if active) is called. |
